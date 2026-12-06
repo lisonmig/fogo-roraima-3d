@@ -77,7 +77,8 @@
   .linha2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .btn-enviar { background: #1e6f44; color: #fff; border: 1.5px solid var(--verde); border-radius: 11px; min-height: 48px; font: 800 15px system-ui, sans-serif; cursor: pointer; }
   .btn-enviar:disabled { opacity: .55; cursor: wait; }
-  .btn-sec { background: #232a26; color: var(--tinta); border: 1px solid var(--borda); border-radius: 11px; min-height: 48px; font: 700 14px system-ui, sans-serif; cursor: pointer; }
+  .btn-guardar { background: #3b2d14; color: #ffebc2; border: 1.5px solid var(--ouro); border-radius: 11px; min-height: 48px; font: 800 14px system-ui, sans-serif; cursor: pointer; }
+  .btn-sec { background: #232a26; color: var(--tinta); border: 1px solid var(--borda); border-radius: 11px; min-height: 42px; font: 700 13px system-ui, sans-serif; cursor: pointer; }
 
   #cfg { display: none; }
   #cfg.on { display: flex; }
@@ -100,7 +101,7 @@
       <img src="./icon-192.png" alt="" width="34" height="34" style="border-radius:8px">
       <div>
         <h1>Campo RR 3D</h1>
-        <small>Coleta de campo · fogororaima.com.br · v9</small>
+        <small>Coleta de campo · fogororaima.com.br · v10</small>
       </div>
     </div>
     <div style="display:flex;gap:6px">
@@ -211,18 +212,25 @@
     </div>
     <div class="aviso" style="font-size:11px">Autoria própria · área pública · sem rostos/placas identificáveis · EXIF removido (LGPD) · CC-BY</div>
     <div class="linha2">
-      <button id="bDescartar" class="btn-sec" type="button">Descartar</button>
       <button id="bEnviar" class="btn-enviar" type="button">↑ Enviar agora</button>
+      <button id="bGuardar" class="btn-guardar" type="button">💾 Guardar p/ depois</button>
+    </div>
+    <div class="linha2">
+      <button id="bBaixarJpg" class="btn-sec" type="button">⬇️ Baixar JPG</button>
+      <button id="bDescartar" class="btn-sec" type="button">✕ Descartar</button>
     </div>
   </section>
 
   <!-- Fila offline e envios recentes -->
   <section id="secHist" class="sec oculto" aria-label="Fila e envios">
-    <div class="rot">Fila offline e envios recentes</div>
+    <div class="rot-linha">
+      <div class="rot">Fila offline e envios recentes</div>
+      <button id="bSincCard" class="btn-mini oculto" type="button">↑ Enviar fila</button>
+    </div>
     <div id="listaHist" class="hist"></div>
   </section>
 
   <div id="toast" role="status" aria-live="polite"></div>
-  <script src="./app.js?v=9"></script>
+  <script src="./app.js?v=10"></script>
 </body>
 </html>

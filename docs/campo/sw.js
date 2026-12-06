@@ -1,9 +1,9 @@
 /* sw.js — Service Worker offline-first do Campo RR 3D (< 2 KB) */
-const CACHE = 'campo-rr-3d-v9';
+const CACHE = 'campo-rr-3d-v10';
 const SHELL = [
   './',
   './index.html',
-  './app.js?v=9',
+  './app.js?v=10',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png'

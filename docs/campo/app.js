@@ -190,6 +190,10 @@
     p.textContent = `${online ? '● Online' : '◌ Offline'} · Fila (${estado.filaN})`;
     p.className = 'pill' + (online && estado.filaN === 0 ? '' : ' off');
     $('bSinc').classList.toggle('oculto', estado.filaN === 0 || !online);
+    if ($('bSincCard')) {
+      $('bSincCard').classList.toggle('oculto', estado.filaN === 0);
+      $('bSincCard').textContent = `↑ Enviar fila (${estado.filaN})`;
+    }
   }
 
   // ---- Sensores (GPS + Bússola + Inclinação)
@@ -408,11 +412,19 @@
     fd.append('nota', reg.tele.nota || '');
     fd.append('capturado_em', reg.tele.capturado_em);
 
-    const resp = await fetch(`${apiBase()}/api/fotos`, {
-      method: 'POST',
-      headers: { 'X-Campo-Chave': chave },
-      body: fd
-    });
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const tOut = ctrl ? setTimeout(() => ctrl.abort(), 12000) : null;
+    let resp;
+    try {
+      resp = await fetch(`${apiBase()}/api/fotos`, {
+        method: 'POST',
+        headers: { 'X-Campo-Chave': chave },
+        body: fd,
+        signal: ctrl ? ctrl.signal : undefined
+      });
+    } finally {
+      if (tOut) clearTimeout(tOut);
+    }
     const dados = await resp.json().catch(() => ({}));
     if (!resp.ok) {
       const msg = dados.erro || `Erro HTTP ${resp.status}`;
@@ -448,29 +460,50 @@
 
     const cont = $('listaHist');
     cont.textContent = '';
-    function criaLinhaHist(titulo, subtitulo, seloTxt, ehFila) {
+    function criaLinhaHist(titulo, subtitulo, seloTxt, ehFila, localIdRemover) {
       const div = document.createElement('div');
       div.className = 'hist-item';
       const box = document.createElement('div');
+      box.style.minWidth = '0';
       const st = document.createElement('strong');
       st.textContent = titulo;
       const sm = document.createElement('small');
       sm.textContent = subtitulo;
       box.appendChild(st);
       box.appendChild(sm);
+      const dir = document.createElement('div');
+      dir.style.cssText = 'display:flex;align-items:center;gap:5px;flex:none';
       const bd = document.createElement('span');
       bd.className = 'badge-st' + (ehFila ? ' fila' : '');
       bd.textContent = seloTxt;
+      dir.appendChild(bd);
+      if (ehFila && localIdRemover) {
+        const bRm = document.createElement('button');
+        bRm.type = 'button';
+        bRm.className = 'btn-mini';
+        bRm.title = 'Remover da fila';
+        bRm.textContent = '🗑️';
+        bRm.addEventListener('click', async () => {
+          if (window.confirm('Remover esta foto da fila offline?')) {
+            await filaRemover(localIdRemover);
+            await renderizarFilaEHistorico();
+            toast('Removida da fila offline');
+          }
+        });
+        dir.appendChild(bRm);
+      }
       div.appendChild(box);
-      div.appendChild(bd);
+      div.appendChild(dir);
       cont.appendChild(div);
     }
     fila.forEach((f) => {
+      const notaTxt = f.tele.nota ? ` · ${f.tele.nota}` : '';
       criaLinhaHist(
         ROTULOS_CAT[f.tele.categoria] || f.tele.categoria,
-        `${f.tele.lat.toFixed(4)}, ${f.tele.lon.toFixed(4)} · ${new Date(f.tele.capturado_em).toLocaleTimeString('pt-BR')}`,
-        'Na fila',
-        true
+        `${f.tele.lat.toFixed(4)}, ${f.tele.lon.toFixed(4)} · ${new Date(f.tele.capturado_em).toLocaleTimeString('pt-BR')}${notaTxt}`,
+        'No aparelho',
+        true,
+        f.localId
       );
     });
     hist.slice(0, 6).forEach((h) => {
@@ -515,8 +548,7 @@
     }
   }
 
-  async function confirmarEnvio() {
-    if (!estado.captura || estado.enviando) return;
+  function montarRegistroAtual() {
     const notaAtual = ($('inNota').value || '').trim().slice(0, 200);
     const reg = {
       localId: 'loc_' + Date.now() + '_' + Math.random().toString(16).slice(2, 8),
@@ -532,11 +564,41 @@
       const lo = parseFloat($('inLonMan').value);
       if (!dentroRR(la, lo)) {
         toast('Informe coordenadas válidas dentro de Roraima (lat -1.5..5.5, lon -65..-58.5).', true);
-        return;
+        return null;
       }
       reg.tele.lat = la;
       reg.tele.lon = lo;
     }
+    return reg;
+  }
+
+  async function guardarOfflineAgora() {
+    if (!estado.captura || estado.enviando) return;
+    const reg = montarRegistroAtual();
+    if (!reg) return;
+    await filaSalvar(reg);
+    toast('Foto guardada no aparelho! Mande depois em ↑ Enviar fila ✓');
+    $('inNota').value = '';
+    limparPrevia();
+    await renderizarFilaEHistorico();
+  }
+
+  function baixarCopiaJpg() {
+    if (!estado.captura || !estado.captura.url) return;
+    const a = document.createElement('a');
+    a.href = estado.captura.url;
+    const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    a.download = `campo_rr_${estado.categoria}_${ts}.jpg`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    toast('Cópia JPG salva em Downloads ✓');
+  }
+
+  async function confirmarEnvio() {
+    if (!estado.captura || estado.enviando) return;
+    const reg = montarRegistroAtual();
+    if (!reg) return;
 
     $('bEnviar').disabled = true;
     try {
@@ -557,7 +619,7 @@
         }
       }
       await filaSalvar(reg);
-      toast('Sem sinal/servidor — salvo na fila offline ✓');
+      toast('Sem sinal/servidor — guardada no aparelho para enviar depois ✓');
       $('inNota').value = '';
       limparPrevia();
       await renderizarFilaEHistorico();
@@ -616,7 +678,10 @@
   $('inGal').addEventListener('change', (e) => abrirPrevia(e.target.files[0]));
   $('bDescartar').addEventListener('click', limparPrevia);
   $('bEnviar').addEventListener('click', confirmarEnvio);
+  $('bGuardar').addEventListener('click', guardarOfflineAgora);
+  $('bBaixarJpg').addEventListener('click', baixarCopiaJpg);
   $('bSinc').addEventListener('click', () => sincronizarFila(false));
+  if ($('bSincCard')) $('bSincCard').addEventListener('click', () => sincronizarFila(false));
 
   $('bSensores').addEventListener('click', async () => {
     iniciarGPS();
