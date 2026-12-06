@@ -1,0 +1,26 @@
+{
+  "name": "Campo RR 3D — Coleta de Campo",
+  "short_name": "Campo RR 3D",
+  "description": "Foto de campo georreferenciada com bússola, inclinação e fila offline para o simulador 3D de Roraima.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0e1210",
+  "theme_color": "#14261c",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
