@@ -11,7 +11,7 @@
 
     var b = document.createElement('a');
     b.id = 'btnCampoRR3D';
-    b.href = 'campo/';
+    b.href = 'https://campo.fogororaima.com.br/';
     b.textContent = '📷 Campo RR 3D';
     b.title = 'Enviar fotos de campo de Roraima (GPS + bússola) para melhorar o simulador 3D';
     b.style.cssText = [
