@@ -270,10 +270,10 @@ export function criaMissoesModos(gl, ctx) {
     adicionaXP(bonus, 'Foto ' + resFoto.nota + ': ' + resFoto.especie.nome, callbacks);
   }
 
-  function tentaInteragir(jogador, combate, callbacks) {
+  function tentaInteragir(jogador, combate, callbacks, env) {
     var px = jogador.estado.x, pz = jogador.estado.z;
     // 1. Coletáveis próximos
-    var col = combate.coletavelProximo(px, pz, 3.2);
+    var col = combate ? combate.coletavelProximo(px, pz, 4.2) : null;
     if (col) {
       col.pego = true;
       if (col.tipo === 'municao') {
@@ -282,21 +282,41 @@ export function criaMissoesModos(gl, ctx) {
         adicionaItem(col.tipo, 1);
       }
       adicionaXP(15, 'Coletado: ' + col.nome, callbacks);
-      return { interagiu: true, texto: 'Coletado: ' + col.nome };
+      return { interagiu: true, tipo: col.tipo, texto: 'Coletado: ' + col.nome };
     }
 
     // 2. Resgate próximo
     for (var i = 0; i < alvosResgate.length; i++) {
       var r = alvosResgate[i];
-      if (!r.resgatado && Math.hypot(r.x - px, r.z - pz) < 4.5) {
+      if (!r.resgatado && Math.hypot(r.x - px, r.z - pz) < 5.0) {
         r.resgatado = true;
         resgatados++;
         adicionaXP(140, 'Resgate concluído: ' + r.nome, callbacks);
         mostraDialogo(r.nome, 'Obrigado, Guardião! Área segura. Seguindo para extração.', 6);
-        return { interagiu: true, texto: 'Resgatado: ' + r.nome };
+        return { interagiu: true, tipo: 'resgate', texto: 'Resgatado: ' + r.nome };
       }
     }
+
+    // 3. Reabastecer cantil em igarapé/rio ou chuva forte
+    if (env && (env.naAgua || (env.chuva || 0) > 5.0) && (inventario.agua_pura || 0) < 5) {
+      inventario.agua_pura = (inventario.agua_pura || 0) + 1;
+      return { interagiu: true, tipo: 'cantil_cheio', texto: '💧 Cantil reabastecido! (' + inventario.agua_pura + '/5)' };
+    }
     return { interagiu: false };
+  }
+
+  function autoColetaProxima(jogador, combate, callbacks) {
+    if (!jogador || !combate) return null;
+    var col = combate.coletavelProximo(jogador.estado.x, jogador.estado.z, 1.9);
+    if (!col) return null;
+    col.pego = true;
+    if (col.tipo === 'municao') {
+      if (callbacks && callbacks.aoPegarMunicao) callbacks.aoPegarMunicao(30);
+    } else {
+      adicionaItem(col.tipo, 1);
+    }
+    adicionaXP(15, 'Coletado: ' + col.nome, callbacks);
+    return { interagiu: true, tipo: col.tipo, texto: 'Coletado: ' + col.nome };
   }
 
   function objetivoAtual(combate) {
@@ -481,14 +501,17 @@ export function criaMissoesModos(gl, ctx) {
     R.conta(120, listaEnt.length);
   }
 
-  function promptProximo(jogadorSt, combate) {
-    var col = combate ? combate.coletavelProximo(jogadorSt.x, jogadorSt.z, 3.2) : null;
-    if (col) return '[E] Coletar ' + col.nome;
+  function promptProximo(jogadorSt, combate, env) {
+    var col = combate ? combate.coletavelProximo(jogadorSt.x, jogadorSt.z, 4.2) : null;
+    if (col) return '🖐 Coletar: ' + col.nome + ' [E / Toque]';
     for (var i = 0; i < alvosResgate.length; i++) {
       var r = alvosResgate[i];
-      if (!r.resgatado && Math.hypot(r.x - jogadorSt.x, r.z - jogadorSt.z) < 4.5) {
-        return '[E] Resgatar ' + r.nome;
+      if (!r.resgatado && Math.hypot(r.x - jogadorSt.x, r.z - jogadorSt.z) < 5.0) {
+        return '🖐 Resgatar: ' + r.nome + ' [E / Toque]';
       }
+    }
+    if (env && (env.naAgua || (env.chuva || 0) > 5.0) && (inventario.agua_pura || 0) < 5) {
+      return '💧 Encher Cantil na Água/Chuva [E / Toque]';
     }
     return '';
   }
@@ -542,6 +565,7 @@ export function criaMissoesModos(gl, ctx) {
     registraDestruicao: registraDestruicao,
     registraFoto: registraFoto,
     tentaInteragir: tentaInteragir,
+    autoColetaProxima: autoColetaProxima,
     promptProximo: promptProximo,
     objetivoAtual: objetivoAtual,
     ativaParceiroIA: ativaParceiroIA,

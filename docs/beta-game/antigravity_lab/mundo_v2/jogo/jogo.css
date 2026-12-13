@@ -51,6 +51,7 @@ canvas#camOverlay {
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow-y: auto;
   background: radial-gradient(circle at 50% 35%, #1d3528 0%, #0a110d 75%);
   padding: 20px;
 }
@@ -93,6 +94,39 @@ canvas#camOverlay {
   margin-top: 8px;
   font-size: 12px;
   color: var(--texto-suave);
+}
+.carga-diag {
+  margin-top: 6px;
+  font: 600 11.5px ui-monospace, Consolas, monospace;
+  color: #9ec0aa;
+}
+.carga-erro {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(140, 32, 26, 0.35);
+  border: 1px solid rgba(255, 110, 96, 0.65);
+  color: #ffd9d6;
+  font-size: 12.5px;
+  line-height: 1.45;
+  word-break: break-word;
+  user-select: text;
+}
+.carga-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.carga-acoes a, .carga-acoes button {
+  flex: 1 1 200px;
+  text-align: center;
+  text-decoration: none;
+  color: var(--texto);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font: 600 13px/1.2 'Segoe UI', system-ui, sans-serif;
+  border: 1px solid rgba(255, 255, 255, 0.2);
 }
 .carga-dicas {
   margin-top: 18px;
@@ -325,12 +359,16 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   top: 59%;
   transform: translateX(-50%);
   background: var(--bg-forte);
-  border: 1px solid var(--ouro);
+  border: 1.5px solid var(--ouro);
   color: #fff;
-  padding: 6px 14px;
+  padding: 8px 18px;
   border-radius: 99px;
   font-weight: 700;
-  font-size: 13px;
+  font-size: 13.5px;
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
 }
 #avisoJogo {
   position: fixed;
@@ -665,9 +703,256 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 #hud.touch-ativo #hudBaseDir .slots-barra,
 #hud.touch-ativo #hudBaseDir .hud-atalhos { justify-content: center; }
 
+@media (max-height: 540px) and (max-width: 960px), (max-height: 540px) and (pointer: coarse) {
+  #hud.touch-ativo #hudTopoEsq {
+    top: 6px;
+    left: calc(8px + env(safe-area-inset-left, 0px));
+    min-width: 0;
+    padding: 3px 7px;
+  }
+  #hud.touch-ativo #hudTopoEsq .hud-linha-topo { font-size: 10.5px; gap: 5px; }
+  #hud.touch-ativo #hudTopoEsq .hud-sub { font-size: 9.5px; margin-top: 1px; }
+
+  #hud.touch-ativo #hudBaseEsq {
+    top: 48px;
+    left: calc(8px + env(safe-area-inset-left, 0px));
+    bottom: auto;
+    width: 142px;
+    padding: 4px 7px;
+    gap: 2px;
+  }
+  #hud.touch-ativo #hudBaseEsq .stat-linha { gap: 4px; font-size: 10px; }
+  #hud.touch-ativo #hudBaseEsq .stat-ico { width: 13px; font-size: 10px; }
+  #hud.touch-ativo #hudBaseEsq .stat-barra { height: 6px; }
+  #hud.touch-ativo #hudBaseEsq .stat-num { width: 22px; font-size: 10px; }
+  #hud.touch-ativo #hudBaseEsq .estado-tags { display: none; }
+
+  #hud.touch-ativo #hudTopoDir {
+    top: 6px;
+    right: calc(8px + env(safe-area-inset-right, 0px));
+    padding: 4px 6px;
+    gap: 2px;
+  }
+  #hud.touch-ativo #miniMapa { width: 64px; height: 64px; }
+  #hud.touch-ativo #hudTopoDir .hud-xp { font-size: 9.5px; gap: 4px; }
+  #hud.touch-ativo #hudModoTag { display: none; }
+
+  #hud.touch-ativo #hudAcoesRapidas {
+    top: 6px;
+    left: calc(50% + 52px);
+    transform: translateX(-50%);
+    bottom: auto;
+    width: max-content;
+    max-width: min(370px, calc(100vw - 310px));
+    justify-content: center;
+    gap: 4px;
+    padding: 4px 6px;
+  }
+  #hud.touch-ativo #hudAcoesRapidas button {
+    font-size: 9.5px;
+    padding: 3px 6px;
+    min-height: 24px;
+  }
+
+  #hud.touch-ativo #painelTempoFogo {
+    top: 44px;
+    right: 92px;
+    width: min(240px, 56vw);
+    padding: 6px 8px;
+  }
+
+  #hud.touch-ativo #hudBaseDir {
+    left: calc(50% - 68px);
+    right: auto;
+    bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: min(296px, calc(100vw - 366px));
+    padding: 4px 7px;
+    gap: 3px;
+  }
+  #hud.touch-ativo #hudBaseDir .arma-info { gap: 6px; font-size: 10.5px; }
+  #hud.touch-ativo #hudBaseDir #armaMunicao { font-size: 12px; }
+  #hud.touch-ativo #hudBaseDir .slots-barra,
+  #hud.touch-ativo #hudBaseDir .hud-atalhos { gap: 3px; flex-wrap: nowrap; }
+  #hud.touch-ativo #hudBaseDir .slot {
+    font-size: 9px;
+    padding: 3px 5px;
+    max-width: 68px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #hud.touch-ativo #hudBaseDir .hud-atalhos button {
+    font-size: 9px;
+    padding: 2px 5px;
+    white-space: nowrap;
+  }
+
+  #controlesTouch #joyBase {
+    left: calc(12px + env(safe-area-inset-left, 0px));
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    width: 94px;
+    height: 94px;
+  }
+  #controlesTouch #joyKnob {
+    width: 40px;
+    height: 40px;
+    margin: -20px 0 0 -20px;
+  }
+  #controlesTouch .touch-pad-dir {
+    right: calc(10px + env(safe-area-inset-right, 0px));
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    gap: 4px;
+  }
+  #controlesTouch .touch-linha-aux,
+  #controlesTouch .touch-linha-prin { gap: 4px; }
+  #controlesTouch .btn-touch.peq { width: 34px; height: 34px; font-size: 11px; }
+  #controlesTouch .btn-touch.med { width: 40px; height: 40px; font-size: 9.5px; }
+  #controlesTouch .btn-touch.fogo { width: 60px; height: 60px; font-size: 10.5px; }
+}
+
+@media (max-width: 720px) {
+  .carga-painel { padding: 18px 16px; }
+  .carga-painel h1 { font-size: 24px; }
+}
 @media (max-width: 960px), (pointer: coarse) {
   .menu-cartao { padding: 16px 18px; }
   .menu-topo h1 { font-size: 24px; }
   #hudTopoDir { padding: 6px 8px; }
-  #miniMapa { width: 96px; height: 96px; }
+}
+
+/* ---- Barra Rápida, Técnica do Fogo & Linha do Tempo ---- */
+#hudAcoesRapidas {
+  position: fixed;
+  left: 14px;
+  bottom: 142px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 390px;
+  pointer-events: auto;
+  z-index: 22;
+}
+#hud.touch-ativo #hudAcoesRapidas {
+  left: 14px;
+  top: 212px;
+  bottom: auto;
+  max-width: 240px;
+}
+@media (max-height: 540px) and (max-width: 960px), (max-height: 540px) and (pointer: coarse) {
+  #hud.touch-ativo #hudAcoesRapidas {
+    top: 6px;
+    left: calc(50% + 52px);
+    transform: translateX(-50%);
+    bottom: auto;
+    width: max-content;
+    max-width: min(370px, calc(100vw - 310px));
+  }
+}
+#hudAcoesRapidas button {
+  font-size: 11.5px;
+  padding: 5px 9px;
+  min-height: 30px;
+  position: relative;
+}
+.esp-barra {
+  display: block;
+  width: 100%;
+  height: 3px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.16);
+  margin-top: 3px;
+  overflow: hidden;
+}
+.esp-barra i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #ff7a22, #ffd447);
+  transition: width 0.1s linear;
+}
+#btnEspecialFogo.modo-conter .esp-barra i {
+  background: linear-gradient(90deg, #2d8ad6, #6ee3ff);
+}
+
+#painelTempoFogo {
+  position: fixed;
+  right: 14px;
+  top: 205px;
+  width: min(290px, 86vw);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: auto;
+  z-index: 26;
+}
+.fogo-cab {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12.5px;
+  color: var(--ouro);
+}
+.fogo-modos, .fogo-slider {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+.fogo-modos button { flex: 1; font-size: 11.5px; }
+.fogo-modos button.ativo { background: rgba(240, 185, 91, 0.25); border-color: var(--ouro); }
+.fogo-slider input[type="range"] { flex: 1; accent-color: var(--ouro); }
+.fogo-slider span { min-width: 34px; text-align: right; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+
+/* ---- Customização HUD & Botões ---- */
+.cfg-checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 7px 10px;
+  font-size: 12.5px;
+  color: var(--texto-suave);
+}
+.cfg-checks label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+#controlesTouch {
+  opacity: var(--touch-opacidade, 0.92);
+}
+#joyBase, .touch-pad-dir {
+  transform: scale(var(--touch-scale, 1));
+  transform-origin: center bottom;
+}
+#controlesTouch.touch-canhoto #joyBase {
+  left: auto;
+  right: calc(22px + env(safe-area-inset-right, 0px));
+}
+#controlesTouch.touch-canhoto .touch-pad-dir {
+  right: auto;
+  left: calc(18px + env(safe-area-inset-left, 0px));
+  align-items: flex-start;
+}
+.btn-touch.interagir-ativo {
+  border-color: var(--verde);
+  background: rgba(68, 181, 106, 0.52);
+  box-shadow: 0 0 14px rgba(91, 227, 140, 0.55);
+}
+#barraEdicaoHud {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  pointer-events: auto;
+  z-index: 55;
+  border-color: var(--ouro);
+  font-size: 12.5px;
+}
+#hud.editando-layout #joyBase,
+#hud.editando-layout .touch-pad-dir,
+#hud.editando-layout #hudAcoesRapidas {
+  outline: 2px dashed var(--ouro);
+  outline-offset: 4px;
+  cursor: grab;
+  pointer-events: auto;
 }

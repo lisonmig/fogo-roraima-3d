@@ -357,6 +357,38 @@ export function criaClimaDinamico(opc) {
       g.fillText('ARARA-PRO TELE · F/2.8 · ISO 200 · ZOOM ' + (params.zoom || 1).toFixed(1) + 'x', m + 10, m + 22);
       g.restore();
     }
+
+    // 8. Indicador visual de animação de uso de item (Cantil, Kit Médico, Erva/Tônico)
+    if (params.animItem && params.animItem.ativo) {
+      var tp = params.animItem.tipo;
+      var prog = clamp(params.animItem.progresso || 0, 0, 1);
+      var corAnel = tp === 'agua_pura' ? '#55d0ff' : tp === 'tonico' ? '#f0b95b' : '#5be38c';
+      var rotulo = tp === 'agua_pura' ? 'Bebendo Cantil…' : tp === 'kit_medico' ? 'Aplicando Kit Médico…' : 'Usando Erva / Tônico…';
+      g.save();
+      var cxI = w * 0.5, cyI = h * 0.71;
+      g.strokeStyle = 'rgba(255,255,255,0.22)';
+      g.lineWidth = 4;
+      g.beginPath(); g.arc(cxI, cyI, 24, 0, Math.PI * 2); g.stroke();
+      g.strokeStyle = corAnel;
+      g.beginPath(); g.arc(cxI, cyI, 24, -Math.PI * 0.5, -Math.PI * 0.5 + prog * Math.PI * 2); g.stroke();
+      g.fillStyle = '#eef4ef';
+      g.font = '700 12.5px system-ui, sans-serif';
+      g.textAlign = 'center';
+      g.fillText(rotulo, cxI, cyI + 42);
+      g.restore();
+    }
+
+    // 9. Vinheta rápida do especial de fogo / contenção hídrica
+    if (params.flashEspecial && params.flashEspecial.t > 0) {
+      g.save();
+      var aEsp = clamp(params.flashEspecial.t * 1.4, 0, 0.42);
+      var gradE = g.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.25, w * 0.5, h * 0.5, Math.max(w, h) * 0.65);
+      gradE.addColorStop(0, 'rgba(0,0,0,0)');
+      gradE.addColorStop(1, params.flashEspecial.modo === 'chamas' ? 'rgba(255, 122, 34, ' + aEsp.toFixed(3) + ')' : 'rgba(74, 216, 255, ' + aEsp.toFixed(3) + ')');
+      g.fillStyle = gradE;
+      g.fillRect(0, 0, w, h);
+      g.restore();
+    }
   }
 
   function textoHora() {

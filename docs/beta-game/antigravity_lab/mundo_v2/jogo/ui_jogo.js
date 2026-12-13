@@ -44,7 +44,8 @@ export function criaUIJogo(ctx) {
     }
   }
 
-  function atualizaInventarioModal(missoes, jogador, corpoArmas) {
+  function atualizaInventarioModal(missoes, jogador, corpoArmas, callbacks) {
+    callbacks = callbacks || {};
     var elLista = $('listaInventario');
     var elCraft = $('listaCrafting');
     var elDesb = $('listaDesbloqueios');
@@ -72,7 +73,8 @@ export function criaUIJogo(ctx) {
         btn.onclick = function () {
           var r = missoes.usaItem(k, jogador, corpoArmas);
           mostraAviso(r.msg, 2.5);
-          atualizaInventarioModal(missoes, jogador, corpoArmas);
+          if (r.ok && callbacks.aoUsarItem) callbacks.aoUsarItem(k);
+          else atualizaInventarioModal(missoes, jogador, corpoArmas, callbacks);
         };
         card.appendChild(btn);
       }
@@ -92,7 +94,11 @@ export function criaUIJogo(ctx) {
       btn.onclick = function () {
         var r = missoes.fabricaReceita(rec.id, jogador, corpoArmas);
         mostraAviso(r.msg, 2.6);
-        atualizaInventarioModal(missoes, jogador, corpoArmas);
+        if (r.ok && rec.resultado && rec.resultado.tipo !== 'municao' && callbacks.aoUsarItem) {
+          callbacks.aoUsarItem(rec.resultado.tipo === 'vida' ? 'kit_medico' : 'tonico');
+        } else {
+          atualizaInventarioModal(missoes, jogador, corpoArmas, callbacks);
+        }
       };
       card.appendChild(btn);
       elCraft.appendChild(card);
@@ -264,6 +270,24 @@ export function criaUIJogo(ctx) {
     if ($('promptInteracao')) {
       $('promptInteracao').classList.toggle('oculto', !estado.prompt);
       if (estado.prompt) $('promptInteracao').textContent = estado.prompt;
+    }
+    if ($('btnTouchInteragir')) {
+      $('btnTouchInteragir').classList.toggle('interagir-ativo', !!estado.prompt);
+    }
+    if (estado.inventario) {
+      if ($('btnRapidoCantil')) {
+        var qtdC = estado.inventario.agua_pura || 0;
+        $('btnRapidoCantil').textContent = (qtdC <= 0 && estado.naAguaOuChuva) ? '💧 Encher Cantil [H]' : ('💧 Cantil (' + qtdC + ') [H]');
+      }
+      if ($('btnRapidoKit')) {
+        $('btnRapidoKit').textContent = '🩹 Kit (' + (estado.inventario.kit_medico || 0) + ') [Q]';
+      }
+    }
+    if ($('txtEspecialFogo') && $('barEspecialFogo') && $('btnEspecialFogo')) {
+      var modoEsp = estado.tecnicaFogo || 'chamas';
+      $('txtEspecialFogo').textContent = modoEsp === 'chamas' ? '🔥 Contra-Fogo [G]' : '🧯 Conter Fogo [G]';
+      $('btnEspecialFogo').classList.toggle('modo-conter', modoEsp === 'conter');
+      $('barEspecialFogo').style.width = Math.round(estado.especialFogo || 0) + '%';
     }
 
     if ($('caixaDialogo')) {

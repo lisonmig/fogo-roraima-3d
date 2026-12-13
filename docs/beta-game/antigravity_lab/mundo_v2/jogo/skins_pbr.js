@@ -15,6 +15,25 @@ export var UN_DIF = 11;
 export var UN_NOR = 13;
 export var UN_ARM = 14;
 
+var _modoMobile = false;
+export function defineModoMobilePBR(ativo) { _modoMobile = !!ativo; }
+export function modoMobilePBR() { return _modoMobile; }
+
+var _glCache = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+var _cacheGltfRaw = Object.create(null);
+
+function cacheDeGL(gl) {
+  if (!gl || !_glCache) {
+    return { tex: Object.create(null), mat: Object.create(null), gltf: Object.create(null), skins: Object.create(null) };
+  }
+  var c = _glCache.get(gl);
+  if (!c) {
+    c = { tex: Object.create(null), mat: Object.create(null), gltf: Object.create(null), skins: Object.create(null) };
+    _glCache.set(gl, c);
+  }
+  return c;
+}
+
 // ---- Shaders PBR de Mundo (com UBO uCena, névoa, iluminação solar/noturna, normal mapping e ARM)
 export var PBR_WORLD_VS = `
 layout(location=0)in vec3 aP;
@@ -196,25 +215,75 @@ export function criaTexturaSolida(gl, r, g, b, a) {
   return t;
 }
 
+async function decodificaImagemBlob(blob) {
+  if (typeof createImageBitmap === 'function') {
+    try {
+      return await createImageBitmap(blob);
+    } catch (_) {}
+  }
+  return await new Promise(function (resolve, reject) {
+    var img = new Image();
+    var objUrl = URL.createObjectURL(blob);
+    img.onload = function () { URL.revokeObjectURL(objUrl); resolve(img); };
+    img.onerror = function (err) { URL.revokeObjectURL(objUrl); reject(err || new Error('Falha ao decodificar imagem')); };
+    img.src = objUrl;
+  });
+}
+
+function sobeImagemComEscala(gl, imgSrc) {
+  var maxDim = _modoMobile ? 512 : 1024;
+  var w = imgSrc.width || 1, h = imgSrc.height || 1;
+  if (_modoMobile && (w > maxDim || h > maxDim)) {
+    var esc = maxDim / Math.max(w, h);
+    var cw = Math.max(1, Math.round(w * esc));
+    var ch = Math.max(1, Math.round(h * esc));
+    var cv = document.createElement('canvas');
+    cv.width = cw;
+    cv.height = ch;
+    cv.getContext('2d').drawImage(imgSrc, 0, 0, cw, ch);
+    return sobeTex2D(gl, cv);
+  }
+  return sobeTex2D(gl, imgSrc);
+}
+
 async function carregaImagemTex(gl, url) {
-  var r = await fetch(url);
-  if (!r.ok) throw new Error('HTTP ' + r.status + ' em ' + url);
-  var bmp = await createImageBitmap(await r.blob());
-  var t = sobeTex2D(gl, bmp);
-  if (bmp.close) bmp.close();
-  return t;
+  var cache = cacheDeGL(gl);
+  if (cache.tex[url]) return cache.tex[url];
+  var prom = (async function () {
+    var r = await fetch(url);
+    if (!r.ok) throw new Error('HTTP ' + r.status + ' em ' + url);
+    var imgSrc = await decodificaImagemBlob(await r.blob());
+    try {
+      return sobeImagemComEscala(gl, imgSrc);
+    } finally {
+      if (imgSrc && typeof imgSrc.close === 'function') imgSrc.close();
+    }
+  })().catch(function (err) {
+    delete cache.tex[url];
+    throw err;
+  });
+  cache.tex[url] = prom;
+  return prom;
 }
 
 /**
- * Carrega conjunto de texturas PBR (diff, nor, arm) de uma pasta local.
+ * Carrega conjunto de texturas PBR (diff, nor, arm) de uma pasta local (com cache por contexto GL).
  */
 export async function carregaMaterialPBR(gl, baseUrl) {
-  var [dif, nor, arm] = await Promise.all([
+  var cache = cacheDeGL(gl);
+  if (cache.mat[baseUrl]) return cache.mat[baseUrl];
+  var prom = Promise.all([
     carregaImagemTex(gl, baseUrl + 'diff.jpg'),
     carregaImagemTex(gl, baseUrl + 'nor.jpg').catch(function () { return null; }),
     carregaImagemTex(gl, baseUrl + 'arm.jpg').catch(function () { return null; })
-  ]);
-  return { dif: dif, nor: nor, arm: arm };
+  ]).then(function (res) {
+    return { dif: res[0], nor: res[1], arm: res[2] };
+  }).catch(function (err) {
+    delete cache.mat[baseUrl];
+    throw err;
+  });
+  cache.mat[baseUrl] = prom;
+  return prom;
 }
 
 // ---- Utilitário matemático para matrizes de nós glTF
@@ -270,25 +339,46 @@ function leAccessor(gltf, bin, idx) {
   return out;
 }
 
+async function carregaGLTFBruto(gltfUrl) {
+  if (_cacheGltfRaw[gltfUrl]) return _cacheGltfRaw[gltfUrl];
+  var prom = (async function () {
+    var res = await fetch(gltfUrl);
+    if (!res.ok) throw new Error('glTF HTTP ' + res.status + ': ' + gltfUrl);
+    var gltf = await res.json();
+    var baseDir = gltfUrl.slice(0, gltfUrl.lastIndexOf('/') + 1);
+    var binRes = await fetch(baseDir + gltf.buffers[0].uri);
+    if (!binRes.ok) throw new Error('glTF bin HTTP ' + binRes.status + ': ' + gltfUrl);
+    var binBuf = await binRes.arrayBuffer();
+    return { gltf: gltf, binBuf: binBuf, baseDir: baseDir };
+  })().catch(function (err) {
+    delete _cacheGltfRaw[gltfUrl];
+    throw err;
+  });
+  _cacheGltfRaw[gltfUrl] = prom;
+  return prom;
+}
+
 /**
- * Carregador glTF 2.0 PBR para WebGL2.
+ * Carregador glTF 2.0 PBR para WebGL2 (com cache de JSON/binário, texturas e VAOs).
  * Normaliza posições pelo centro XZ e base Y=0 (ou centro 0,0,0) e retorna primitivas com VAO + texturas PBR.
  */
 export async function carregaGLTF(gl, gltfUrl, opc) {
   opc = opc || {};
-  var res = await fetch(gltfUrl);
-  if (!res.ok) throw new Error('glTF HTTP ' + res.status + ': ' + gltfUrl);
-  var gltf = await res.json();
-  var baseDir = gltfUrl.slice(0, gltfUrl.lastIndexOf('/') + 1);
-  var binBuf = await (await fetch(baseDir + gltf.buffers[0].uri)).arrayBuffer();
+  var cache = cacheDeGL(gl);
+  var cacheKey = gltfUrl + '|' + JSON.stringify(opc.incluirNos || '') + '|' + JSON.stringify(opc.excluirNos || '') + '|' + !!opc.baseZero + '|' + !!opc.normalizar;
+  if (cache.gltf[cacheKey]) return cache.gltf[cacheKey];
 
-  // Carrega texturas únicas do glTF
-  var texCache = [];
-  if (gltf.images) {
-    texCache = await Promise.all(gltf.images.map(function (im) {
-      return carregaImagemTex(gl, baseDir + im.uri).catch(function () { return null; });
-    }));
-  }
+  var prom = (async function () {
+    var bruto = await carregaGLTFBruto(gltfUrl);
+    var gltf = bruto.gltf, binBuf = bruto.binBuf, baseDir = bruto.baseDir;
+
+    // Carrega texturas únicas do glTF (deduplicadas pelo cache de carregaImagemTex)
+    var texCache = [];
+    if (gltf.images) {
+      texCache = await Promise.all(gltf.images.map(function (im) {
+        return carregaImagemTex(gl, baseDir + im.uri).catch(function () { return null; });
+      }));
+    }
 
   var defNor = criaTexturaSolida(gl, 128, 128, 255, 255);
   var defArm = criaTexturaSolida(gl, 255, 180, 10, 255);
@@ -415,7 +505,13 @@ export async function carregaGLTF(gl, gltfUrl, opc) {
     return { vao: vao, nDraw: nDraw, tipoIdx: tipoIdx, dif: p.dif, nor: p.norTex, arm: p.arm, cor: p.cor };
   });
 
-  return { prims: prims, ext: [ext[0] * inv, ext[1] * inv, ext[2] * inv], maxDim: maxDim };
+    return { prims: prims, ext: [ext[0] * inv, ext[1] * inv, ext[2] * inv], maxDim: maxDim };
+  })().catch(function (err) {
+    delete cache.gltf[cacheKey];
+    throw err;
+  });
+  cache.gltf[cacheKey] = prom;
+  return prom;
 }
 
 // ---- Geometrias Orgânicas Suavizadas com UV (Substitui cubos duros por cápsulas, cilindros e esferas)
@@ -549,7 +645,10 @@ function semeado(seed) {
  * Gera material PBR (Diffuse + Normal Map + ARM) para uma skin tática de uniforme/arma.
  */
 export function geraSkinTaticaPBR(gl, idSkin) {
-  var sz = 512;
+  var cache = cacheDeGL(gl);
+  if (cache.skins[idSkin]) return cache.skins[idSkin];
+  var sz = _modoMobile ? 256 : 512;
+  var escSz = sz / 512;
   var c = document.createElement('canvas'); c.width = sz; c.height = sz;
   var g = c.getContext('2d');
   var r = semeado(idSkin === 'lavrado' ? 11 : idSkin === 'noturno' ? 22 : idSkin === 'classico' ? 33 : 44);
@@ -580,7 +679,7 @@ export function geraSkinTaticaPBR(gl, idSkin) {
       g.fillStyle = pal[1][Math.floor(r() * pal[1].length)];
       g.beginPath();
       var cx = r() * sz, cy = r() * sz;
-      var rx = 18 + r() * 52, ry = 14 + r() * 44;
+      var rx = (18 + r() * 52) * escSz, ry = (14 + r() * 44) * escSz;
       g.ellipse(cx, cy, rx, ry, r() * Math.PI, 0, Math.PI * 2);
       g.fill();
     }
@@ -589,7 +688,8 @@ export function geraSkinTaticaPBR(gl, idSkin) {
   // Micro-trama ripstop de tecido tático para gerar relevo realista no Normal Map
   g.strokeStyle = 'rgba(0,0,0,0.12)';
   g.lineWidth = 1;
-  for (var k = 0; k < sz; k += 6) {
+  var stepK = _modoMobile ? 4 : 6;
+  for (var k = 0; k < sz; k += stepK) {
     g.beginPath(); g.moveTo(k, 0); g.lineTo(k, sz); g.stroke();
     g.beginPath(); g.moveTo(0, k); g.lineTo(sz, k); g.stroke();
   }
@@ -597,7 +697,9 @@ export function geraSkinTaticaPBR(gl, idSkin) {
   var dif = sobeTex2D(gl, c);
   var nor = normalMapDeCanvas(gl, c, 2.8);
   var arm = criaTexturaSolida(gl, 240, idSkin === 'noturno' ? 140 : 215, idSkin === 'noturno' ? 45 : 5, 255);
-  return { dif: dif, nor: nor, arm: arm };
+  var skin = { dif: dif, nor: nor, arm: arm };
+  cache.skins[idSkin] = skin;
+  return skin;
 }
 
 /**
@@ -605,7 +707,8 @@ export function geraSkinTaticaPBR(gl, idSkin) {
  * Retorna { dif, nor, arm, mapaCel: { id -> [ox, oy, sx, sy] } }.
  */
 export function geraAtlasFaunaPBR(gl) {
-  var cols = 4, rows = 3, cw = 256, ch = 256;
+  var cols = 4, rows = 3, cw = _modoMobile ? 128 : 256, ch = _modoMobile ? 128 : 256;
+  var escF = cw / 256;
   var c = document.createElement('canvas'); c.width = cols * cw; c.height = rows * ch;
   var g = c.getContext('2d');
   var r = semeado(9001);
@@ -623,8 +726,8 @@ export function geraAtlasFaunaPBR(gl) {
     if (id === 'onca') {
       g.fillStyle = '#cf9232'; g.fillRect(gx, gy, cw, ch);
       for (var i = 0; i < 65; i++) {
-        var x = gx + r() * cw, y = gy + r() * ch, rad = 8 + r() * 11;
-        g.strokeStyle = '#1b140d'; g.lineWidth = 3.5;
+        var x = gx + r() * cw, y = gy + r() * ch, rad = (8 + r() * 11) * escF;
+        g.strokeStyle = '#1b140d'; g.lineWidth = 3.5 * escF;
         g.beginPath(); g.arc(x, y, rad, 0.2, Math.PI * 1.85); g.stroke();
         g.fillStyle = '#8b5716'; g.beginPath(); g.arc(x, y, rad * 0.45, 0, Math.PI * 2); g.fill();
       }
@@ -633,7 +736,7 @@ export function geraAtlasFaunaPBR(gl) {
       for (var i = 0; i < 600; i++) {
         g.strokeStyle = r() < 0.5 ? '#543c26' : '#856547';
         g.beginPath(); var px = gx + r() * cw, py = gy + r() * ch;
-        g.moveTo(px, py); g.lineTo(px + 9, py + 2); g.stroke();
+        g.moveTo(px, py); g.lineTo(px + 9 * escF, py + 2 * escF); g.stroke();
       }
     } else if (id === 'tamandua') {
       g.fillStyle = '#47403a'; g.fillRect(gx, gy, cw, ch);
@@ -657,33 +760,34 @@ export function geraAtlasFaunaPBR(gl) {
       for (var p = 0; p < 120; p++) {
         g.strokeStyle = 'rgba(0,0,0,0.2)';
         g.beginPath(); var px2 = gx + r() * cw, py2 = gy + r() * ch;
-        g.moveTo(px2, py2); g.lineTo(px2 + 12, py2 + 4); g.stroke();
+        g.moveTo(px2, py2); g.lineTo(px2 + 12 * escF, py2 + 4 * escF); g.stroke();
       }
     } else if (id === 'jacare') {
       g.fillStyle = '#2c3824'; g.fillRect(gx, gy, cw, ch);
-      for (var yy = 0; yy < ch; yy += 18) {
-        for (var xx = 0; xx < cw; xx += 22) {
-          g.fillStyle = ((xx + yy) % 40 === 0) ? '#1c2416' : '#3a4a2e';
-          g.fillRect(gx + xx + 1, gy + yy + 1, 19, 15);
+      var syJ = Math.max(8, Math.round(18 * escF)), sxJ = Math.max(10, Math.round(22 * escF));
+      for (var yy = 0; yy < ch; yy += syJ) {
+        for (var xx = 0; xx < cw; xx += sxJ) {
+          g.fillStyle = ((xx + yy) % (syJ + sxJ) === 0) ? '#1c2416' : '#3a4a2e';
+          g.fillRect(gx + xx + 1, gy + yy + 1, sxJ - 2, syJ - 2);
         }
       }
     } else if (id === 'cobra') {
       g.fillStyle = '#3f5729'; g.fillRect(gx, gy, cw, ch);
       for (var s = 0; s < 40; s++) {
         g.fillStyle = '#181c12';
-        g.beginPath(); g.ellipse(gx + r() * cw, gy + r() * ch, 14, 10, 0, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.ellipse(gx + r() * cw, gy + r() * ch, 14 * escF, 10 * escF, 0, 0, Math.PI * 2); g.fill();
         g.fillStyle = '#8b8842';
-        g.beginPath(); g.ellipse(gx + r() * cw, gy + r() * ch, 7, 5, 0, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.ellipse(gx + r() * cw, gy + r() * ch, 7 * escF, 5 * escF, 0, 0, Math.PI * 2); g.fill();
       }
     } else if (id === 'insetos') {
       g.fillStyle = '#1678e8'; g.fillRect(gx, gy, cw, ch);
-      g.strokeStyle = '#0a1426'; g.lineWidth = 4;
-      g.strokeRect(gx + 6, gy + 6, cw - 12, ch - 12);
+      g.strokeStyle = '#0a1426'; g.lineWidth = Math.max(2, 4 * escF);
+      g.strokeRect(gx + 6 * escF, gy + 6 * escF, cw - 12 * escF, ch - 12 * escF);
     } else {
       g.fillStyle = '#c4962b'; g.fillRect(gx, gy, cw, ch);
       for (var b = 0; b < 5; b++) {
         g.fillStyle = 'rgba(20,25,18,0.55)';
-        g.fillRect(gx + b * 52, gy, 18, ch);
+        g.fillRect(gx + b * 52 * escF, gy, 18 * escF, ch);
       }
     }
     g.restore();

@@ -14,7 +14,8 @@ import { criaTerreno } from '../gl/terreno.js';
 import { criaFlora } from '../gl/flora.js';
 import { criaFogo } from '../gl/fogo.js';
 import { TIPOS, TABELA } from '../plantas.js';
-import { abreGL } from '../gl/nucleo.js';
+import { abreGL, UNIDADES } from '../gl/nucleo.js';
+import { defineModoMobilePBR } from './skins_pbr.js';
 import { texCanvas, texRuido, criaTexTempo, carregaFlipbooksFx, criaTexDossel } from '../gl/texturas.js';
 import { criaCena } from '../gl/cena.js';
 import { criaPerto } from '../gl/perto.js';
@@ -60,10 +61,15 @@ var NIVEIS = {
 };
 var VAGAS = [14, 46, 136, 256];
 
+function cedeTela() {
+  return new Promise(function (r) { setTimeout(r, 0); });
+}
+
 function setProgressoCarga(pct, etapaTxt) {
   if ($('cargaBarra')) $('cargaBarra').style.width = Math.min(100, pct) + '%';
   if ($('cargaProgresso')) $('cargaProgresso').textContent = Math.round(pct) + '%';
   if ($('cargaEtapa') && etapaTxt) $('cargaEtapa').textContent = etapaTxt;
+  if (etapaTxt && window.__jogoCarga && window.__jogoCarga.setEtapa) window.__jogoCarga.setEtapa(etapaTxt);
 }
 
 async function iniciaJogo() {
@@ -71,11 +77,18 @@ async function iniciaJogo() {
   var regiaoId = qParams.get('id') || '1013596';
   if ($('selRegiaoInicio')) $('selRegiaoInicio').value = regiaoId;
 
+  var ehTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  var telaPequena = Math.min(window.innerWidth || 999, window.innerHeight || 999) < 820;
+  var modoUltraLeve = qParams.get('leve') === '1';
+  var modoLeve = modoUltraLeve || ((ehTouch || telaPequena) && qParams.get('pc') !== '1');
+
   setProgressoCarga(8, 'Carregando dados topográficos reais de Roraima (' + regiaoId + ')…');
+  await cedeTela();
   var dados = await carregaDados(regiaoId, { sintetico: qParams.get('sintetico') === '1' });
   var area = dados.area, L = area.lado_m;
 
   setProgressoCarga(22, 'Processando hidrografia, igarapés e solo amazônico…');
+  await cedeTela();
   var ev = area.evento || {}, hojeISO = new Date(Date.now() - 4 * 3600000).toISOString().slice(0, 10);
   var anaFogo = resumoAna(dados.ana, ev.d0 || hojeISO);
   var efAgua = anaFogo ? anaFogo.efeito : null;
@@ -86,22 +99,50 @@ async function iniciaJogo() {
   var tracados = (area.rios || []).map(function (r, ir) { return r.fonte === 'drenagem' ? tracadoIgarape(r.pts, r.largura_m, ir + 1) : r.pts; });
   var leito = calculaLeito(area.rios || [], tracados, campo.chao, L);
   campo.defineLeito(function (x, z, out) { return leGrade(leito.grade, x, z, out); });
+  await cedeTela();
   var hid = calculaUmidade(masc.rgba, masc.n, L, campo.chao, campo.classe);
   masc.canvas.getContext('2d').putImageData(new ImageData(masc.rgba, masc.n, masc.n), 0, 0);
   dados.hidro = hid;
 
   setProgressoCarga(38, 'Inicializando motor WebGL2 e compilando shaders AAA…');
+  await cedeTela();
   var canvas = document.createElement('canvas');
   canvas.id = 'tela';
   document.body.insertBefore(canvas, document.body.firstChild);
+  canvas.addEventListener('webglcontextlost', function (e) {
+    e.preventDefault();
+    if ($('telaCarga')) $('telaCarga').classList.remove('oculto');
+    if (window.__jogoCarga && window.__jogoCarga.mostraErro) {
+      window.__jogoCarga.mostraErro('A GPU do celular reiniciou o contexto WebGL2. Toque em "Modo Ultra-Leve" para abrir usando menos memória.');
+    }
+  });
+  canvas.addEventListener('webglcontextrestored', function () {
+    location.reload();
+  });
   var gl = abreGL(canvas);
   if (!gl) throw new Error('WebGL2 indisponível neste navegador.');
+  defineModoMobilePBR(modoLeve);
 
-  var ehTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-  var nivel = ehTouch ? 2 : 3;
-  if (ehTouch && $('cfgQualidade')) $('cfgQualidade').value = '2';
-  var escala = NIVEIS[nivel].escala;
-  var baseDpr = Math.min(window.devicePixelRatio || 1, ehTouch ? 1.1 : 1.25);
+  var maxCombTex = gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS) || 16;
+  var maxFragTex = gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS) || 16;
+  if (maxCombTex > UNIDADES.uCamadas) {
+    var texCamVazia = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0 + UNIDADES.uCamadas);
+    gl.bindTexture(gl.TEXTURE_2D, texCamVazia);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8UI, 1, 1, 0, gl.RGBA_INTEGER, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.activeTexture(gl.TEXTURE0);
+  }
+
+  var nivel = modoLeve ? 1 : 3;
+  if (modoLeve && $('cfgQualidade')) $('cfgQualidade').value = '1';
+  if (modoLeve && $('cfgEscala')) $('cfgEscala').value = modoUltraLeve ? '0.65' : '0.75';
+  var escala = modoUltraLeve ? 0.65 : NIVEIS[nivel].escala;
+  var baseDpr = Math.min(window.devicePixelRatio || 1, modoUltraLeve ? 0.8 : (modoLeve ? 0.95 : 1.25));
 
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('../../sw.js').catch(function () {});
@@ -143,11 +184,13 @@ async function iniciaJogo() {
   var OFF_F = gT.total, OFF_G = OFF_F + gF.total, semente = B.sorteio.semente(area.id || regiaoId);
   var fogo = criaFogo(gl, { campo: campo, dados: dados, mascara: masc, U: U, aoCalcular: function (fn) { tempoTex.atualiza(fn); } });
 
-  setProgressoCarga(54, 'Carregando atlas de biomas 4K/8K, copas e sub-bosque…');
+  setProgressoCarga(54, 'Carregando atlas de biomas, copas e vegetação…');
+  await cedeTela();
   var atlas = await carregaAtlasBiomas(gl);
   var fx = await carregaFlipbooksFx(gl);
   var flora = criaFlora(gl, campo, TIPOS, TABELA, gF.total + gG.total, semente, {
-    atlas: atlas, temDossel: !!dados.dossel, estado: function () { return 0; }
+    atlas: atlas, temDossel: !!dados.dossel,
+    estado: function (x, z) { return campo.queimada(x, z) > 0.5 ? 1 + fogo.hora(x, z) : 0; }
   });
   fogo.criaContorno();
   R = criaCena(gl, { U: U, terreno: terreno, flora: flora, fogo: fogo, lado: L, atlas: atlas, fx: fx });
@@ -155,6 +198,30 @@ async function iniciaJogo() {
   aplicaResolucao();
   R.defQT(0); // território vivo por padrão
   R.defNivel(efAgua || efeitoNoIgarape(null));
+
+  var controleFogo = { modo: 'antes', fase: 0.35, tocando: false };
+  function garanteFogoCalculado() {
+    if (!fogo.calculado) {
+      try { fogo.calcula(); } catch (eF) { console.warn('fogo.calcula:', eF); }
+    }
+  }
+  function defineEstadoFogo(modo, fase) {
+    controleFogo.modo = modo || 'antes';
+    if (controleFogo.modo === 'queimando') garanteFogoCalculado();
+    if (isFinite(fase)) controleFogo.fase = Math.max(0, Math.min(1, fase));
+    if (controleFogo.modo !== 'queimando') controleFogo.tocando = false;
+    fogo.defineModo(controleFogo.modo, controleFogo.fase);
+    R.defQT(controleFogo.modo === 'hoje' ? 1 : 0);
+    R.modoQueimando = controleFogo.modo === 'queimando';
+    if ($('btnFogoAntes')) $('btnFogoAntes').classList.toggle('ativo', controleFogo.modo === 'antes');
+    if ($('btnFogoQueimando')) $('btnFogoQueimando').classList.toggle('ativo', controleFogo.modo === 'queimando');
+    if ($('btnFogoHoje')) $('btnFogoHoje').classList.toggle('ativo', controleFogo.modo === 'hoje');
+    if ($('rngFaseFogo')) $('rngFaseFogo').value = String(Math.round(controleFogo.fase * 1000));
+    if ($('txtFaseFogo')) $('txtFaseFogo').textContent = Math.round(controleFogo.fase * 100) + '%';
+    if ($('btnFogoPlay')) $('btnFogoPlay').textContent = controleFogo.tocando ? '⏸' : '▶';
+    forcaSel = true;
+  }
+  defineEstadoFogo('antes', 0.35);
 
   var ancoras = criaAncoras(B, campo, TABELA, semente);
   criaTexDossel(gl, campo, L, ancoras);
@@ -169,54 +236,74 @@ async function iniciaJogo() {
   });
   R.extras.push(perto);
 
-  subBosque = criaSubBosque(gl, { campo: campo, nivel: nivel });
-  R.extras.push(subBosque);
-
-  var touceiras = criaTouceiras(gl, { campo: campo, ancoras: ancoras, raio: function () { return copa3d ? copa3d.raio() : 0; } });
-  R.extras.push(touceiras);
-
-  var arvores = criaArvores(gl, { campo: campo, raio: function () { return copa3d ? Math.min(48, copa3d.raio()) : 48; } });
-  R.extras.push(arvores);
-
-  var arvoresScan = criaArvoresScan(gl, { flora: flora, nivel: nivel });
-  if (arvoresScan) R.extras.push(arvoresScan);
-
-  var capimCampo = criaCapimCampo(gl, { campo: campo, nivel: nivel, lado: L });
-  if (capimCampo) {
-    R.extrasPrimeiro.push(capimCampo);
-    R.extras.push({ atualiza: capimCampo.atualiza, desenha: function () {} });
-    flora.porTipo[3].visivel = false;
+  subBosque = null;
+  if (!modoUltraLeve) {
+    try { subBosque = criaSubBosque(gl, { campo: campo, nivel: nivel }); R.extras.push(subBosque); } catch (eEx) { console.warn('subBosque:', eEx); }
   }
 
-  function tufosDeFora(px, pz, raio, out, n, max) { return arvores.tufos(px, pz, raio, out, touceiras.tufos(px, pz, raio, out, n, max), max); }
-  copa3d = criaCopa3d(gl, { perto: perto, nivel: nivel, extras: tufosDeFora });
-  if (copa3d) R.extras.push(copa3d);
+  var touceiras = null;
+  try { touceiras = criaTouceiras(gl, { campo: campo, ancoras: ancoras, raio: function () { return copa3d ? copa3d.raio() : 0; } }); R.extras.push(touceiras); } catch (eEx) { console.warn('touceiras:', eEx); }
 
-  var copasAlto = criaCopasAlto(gl, { campo: campo, R: R, U: U, B: B, tabela: TABELA, ancoras: ancoras, semente: semente, nivel: function () { return nivel; } });
-  if (copasAlto) R.extras.push(copasAlto);
+  var arvores = null;
+  try { arvores = criaArvores(gl, { campo: campo, raio: function () { return copa3d ? Math.min(48, copa3d.raio()) : 48; } }); R.extras.push(arvores); } catch (eEx) { console.warn('arvores:', eEx); }
 
-  var nuvens = criaNuvens(gl, U, { campo: campo, lado: L, nivel: nivel });
-  if (nuvens) { R.extras.push(nuvens); R.extrasTransp.push(nuvens); U.nuvens2D = 0.45; }
+  var arvoresScan = null;
+  if (!modoUltraLeve) {
+    try { arvoresScan = criaArvoresScan(gl, { flora: flora, nivel: nivel }); if (arvoresScan) R.extras.push(arvoresScan); } catch (eEx) { console.warn('arvoresScan:', eEx); }
+  }
 
-  var infra3d = criaInfra3d(gl, { alturaFn: function (x, z) { return campo.chao(x, z); }, baseUrl: '../infra/saida/' + encodeURIComponent(area.id || regiaoId) + '/', lado: L, curvatura: false, visivel: true });
-  R.extras.push(infra3d);
+  var capimCampo = null;
+  try {
+    capimCampo = criaCapimCampo(gl, { campo: campo, nivel: nivel, lado: L });
+    if (capimCampo) {
+      R.extrasPrimeiro.push(capimCampo);
+      R.extras.push({ atualiza: capimCampo.atualiza, desenha: function () {} });
+      flora.porTipo[3].visivel = false;
+    }
+  } catch (eEx) { console.warn('capimCampo:', eEx); }
 
-  R.extrasTransp.push(criaChuva(gl, U));
-  var feixesSol = criaFeixesSol(gl, { campo: campo, U: U });
-  var arVivo = criaArVivo(gl, { campo: campo, fogo: fogo, U: U });
-  R.extrasTransp.push(feixesSol);
-  R.extrasTransp.push(arVivo);
+  function tufosDeFora(px, pz, raio, out, n, max) {
+    var k = touceiras ? touceiras.tufos(px, pz, raio, out, n, max) : n;
+    return arvores ? arvores.tufos(px, pz, raio, out, k, max) : k;
+  }
+  try { copa3d = criaCopa3d(gl, { perto: perto, nivel: nivel, extras: tufosDeFora }); if (copa3d) R.extras.push(copa3d); } catch (eEx) { console.warn('copa3d:', eEx); }
 
-  var faunaAerea = criaFauna(gl, { campo: campo, fogo: fogo, lado: L, id: area.id });
-  if (faunaAerea) R.extras.push(faunaAerea);
+  var copasAlto = null;
+  if (!modoLeve) {
+    try { copasAlto = criaCopasAlto(gl, { campo: campo, R: R, U: U, B: B, tabela: TABELA, ancoras: ancoras, semente: semente, nivel: function () { return nivel; } }); if (copasAlto) R.extras.push(copasAlto); } catch (eEx) { console.warn('copasAlto:', eEx); }
+  }
+
+  var nuvens = null;
+  if (!modoUltraLeve) {
+    try { nuvens = criaNuvens(gl, U, { campo: campo, lado: L, nivel: nivel }); if (nuvens) { R.extras.push(nuvens); R.extrasTransp.push(nuvens); U.nuvens2D = 0.45; } } catch (eEx) { console.warn('nuvens:', eEx); }
+  } else {
+    U.nuvens2D = 1.0;
+  }
+
+  var infra3d = null;
+  try { infra3d = criaInfra3d(gl, { alturaFn: function (x, z) { return campo.chao(x, z); }, baseUrl: '../infra/saida/' + encodeURIComponent(area.id || regiaoId) + '/', lado: L, curvatura: false, visivel: true }); R.extras.push(infra3d); } catch (eEx) { console.warn('infra3d:', eEx); }
+
+  try { R.extrasTransp.push(criaChuva(gl, U)); } catch (eEx) { console.warn('chuva:', eEx); }
+  var feixesSol = null;
+  if (!modoLeve) {
+    try { feixesSol = criaFeixesSol(gl, { campo: campo, U: U }); R.extrasTransp.push(feixesSol); } catch (eEx) { console.warn('feixesSol:', eEx); }
+  }
+  var arVivo = null;
+  try { arVivo = criaArVivo(gl, { campo: campo, fogo: fogo, U: U }); R.extrasTransp.push(arVivo); } catch (eEx) { console.warn('arVivo:', eEx); }
+
+  var faunaAerea = null;
+  if (!modoUltraLeve) {
+    try { faunaAerea = criaFauna(gl, { campo: campo, fogo: fogo, lado: L, id: area.id }); if (faunaAerea) R.extras.push(faunaAerea); } catch (eEx) { console.warn('faunaAerea:', eEx); }
+  }
 
   setProgressoCarga(76, 'Inicializando clima, jogador FPS, armas 3D, IA, fauna e áudio…');
+  await cedeTela();
 
   // ---- Módulos do Jogo
   var clima = criaClimaDinamico({ lat: area.lat, lon: area.lon, modoInicial: 'dinamico', horaInicial: 9.5 });
   var jogador = criaJogadorFPS({ campo: campo, perto: perto, touceiras: touceiras, arvores: arvores, raioSetor: RAIO_SETOR_2KM2 });
-  var corpoArmas = criaCorpoArmas3D(gl);
-  var combateIA = criaCombateIA(gl, { campo: campo });
+  var corpoArmas = criaCorpoArmas3D(gl, { mobile: modoLeve, ultraLeve: modoUltraLeve });
+  var combateIA = criaCombateIA(gl, { campo: campo, mobile: modoLeve, ultraLeve: modoUltraLeve });
   var faunaEco = criaFaunaEcossistema(gl, { campo: campo });
   var audioJogo = criaAudioJogo();
   var missoes = criaMissoesModos(gl, { campo: campo });
@@ -250,13 +337,13 @@ async function iniciaJogo() {
 
   // Posição inicial e pré-aquecimento
   jogador.posicionaNoChao(0, 0);
-  R.aquece(jogador.poseAtual());
+  try { R.aquece(jogador.poseAtual()); } catch (eAq) { console.warn('aquece:', eAq); }
   faunaEco.povoar();
   combateIA.povoarSetor('campanha', 'normal');
 
   var estadoApp = 'menu'; // 'menu' | 'jogando' | 'pausa'
   var dificuldade = 'normal';
-  var cfgVisual = { godRays: true, pos: true, dofFoto: 0.35, filtroFoto: 'nenhum' };
+  var cfgVisual = { godRays: !modoLeve, pos: true, dofFoto: 0.35, filtroFoto: 'nenhum' };
 
   function aplicaNivelGrafico(n, esc) {
     nivel = n;
@@ -468,16 +555,97 @@ async function iniciaJogo() {
     }
   }
 
+  var especialFogo = 100;
+  var tecnicaFogo = 'chamas'; // 'chamas' (Contra-Fogo) | 'conter' (Contenção Hídrica)
+  var flashEspecial = { t: 0, modo: 'chamas' };
+
+  function naAguaOuChuvaAtual() {
+    var cl = clima.estado();
+    var p = jogador.estado;
+    var aq = campo.agua ? campo.agua(p.x, p.z) : 0;
+    return !!(p.nadando || p.naLama || aq > 0.22 || (cl.chuva || 0) > 5.0);
+  }
+
+  function executaInteracao() {
+    if (estadoApp !== 'jogando' || ui.algumModalAberto()) return;
+    var ri = missoes.tentaInteragir(jogador, combateIA, {
+      aoPegarMunicao: function (qtd) { corpoArmas.adicionaMunicao(qtd); },
+      aoGanharXP: function (v, m) { ui.mostraAviso('✓ ' + m + ' (+' + v + ' XP)', 2.5); }
+    }, { naAgua: naAguaOuChuvaAtual(), chuva: clima.estado().chuva });
+    if (ri.interagiu) {
+      if (ri.tipo === 'cantil_cheio') audioJogo.tocaUsoItem('agua_pura');
+      ui.mostraAviso(ri.texto, 2.6);
+    } else {
+      ui.mostraAviso('Nada próximo para coletar ou encher o cantil.', 1.8);
+    }
+  }
+
+  function usaItemComAnimacao(tipo) {
+    if (estadoApp !== 'jogando') return;
+    if (tipo === 'agua_pura' && (missoes.inventario.agua_pura || 0) <= 0 && naAguaOuChuvaAtual()) {
+      missoes.inventario.agua_pura = 1;
+      audioJogo.tocaUsoItem('agua_pura');
+      corpoArmas.iniciaAnimacaoItem('agua_pura');
+      ui.mostraAviso('💧 Cantil enchido na água e pronto! (1/5)', 2.4);
+      return;
+    }
+    var r = missoes.usaItem(tipo, jogador, corpoArmas);
+    ui.mostraAviso(r.msg, 2.5);
+    if (r.ok) {
+      corpoArmas.iniciaAnimacaoItem(tipo);
+      audioJogo.tocaUsoItem(tipo);
+    }
+  }
+
+  function alternaTecnicaFogo() {
+    tecnicaFogo = tecnicaFogo === 'chamas' ? 'conter' : 'chamas';
+    ui.mostraAviso(tecnicaFogo === 'chamas' ? '🔥 Técnica: Contra-Fogo Tático' : '🧯 Técnica: Contenção Hídrica', 2.2);
+  }
+
+  function disparaEspecialFogo() {
+    if (estadoApp !== 'jogando' || ui.algumModalAberto()) return;
+    if (especialFogo < 35) {
+      ui.mostraAviso('Especial recarregando (' + Math.round(especialFogo) + '%)…', 1.8);
+      return;
+    }
+    especialFogo = Math.max(0, especialFogo - 35);
+    var pose = jogador.poseAtual();
+    var dir = jogador.direcaoOlhar();
+    var res = combateIA.lancaTecnicaFogo([pose.x, pose.y, pose.z], dir, tecnicaFogo);
+    audioJogo.tocaEspecialFogo(tecnicaFogo);
+    flashEspecial = { t: 0.45, modo: tecnicaFogo };
+
+    if (tecnicaFogo === 'chamas') {
+      if (controleFogo.modo === 'queimando') {
+        defineEstadoFogo('queimando', Math.min(1, controleFogo.fase + 0.08));
+      }
+      ui.mostraAviso('🔥 Contra-Fogo lançado! (' + res.criados + ' focos ativos)', 2.5);
+    } else {
+      if (controleFogo.modo === 'queimando') {
+        var nf = Math.max(0, controleFogo.fase - 0.12);
+        defineEstadoFogo(nf <= 0.02 ? 'antes' : 'queimando', nf);
+      }
+      if (res.apagados > 0) {
+        missoes.adicionaXP(res.apagados * 25, 'Fogo contido', {
+          aoGanharXP: function (v, m) { ui.mostraAviso('🧯 ' + m + ' (+' + v + ' XP)', 2.6); }
+        });
+      } else {
+        ui.mostraAviso('🧯 Jato de contenção hídrica aplicado!', 2.2);
+      }
+    }
+  }
+
   // ---- Liga eventos de teclado, mouse e botões da interface
   jogador.ligaEventos(canvas, {
     aoCliqueEsquerdo: function () {
-      if (estadoApp === 'jogando' && !ui.algumModalAberto()) {
+      if (estadoApp === 'jogando' && !ui.algumModalAberto() && !editandoLayout) {
         if (document.pointerLockElement !== canvas) tentaPointerLock();
         disparaOuFotografa();
       }
     },
     aoTecla: function (k, e) {
       if (k === 'escape') {
+        if (editandoLayout) { ativaModoEdicaoHud(false); return; }
         if (jogador.estado.modoFoto || jogador.estado.cameraAerea) {
           jogador.alternaModoFoto(false);
           jogador.alternaCameraAerea(false);
@@ -496,15 +664,30 @@ async function iniciaJogo() {
       } else if (k === 'f') {
         jogador.estado.lanterna = !jogador.estado.lanterna;
       } else if (k === 'e') {
-        var ri = missoes.tentaInteragir(jogador, combateIA, {
-          aoPegarMunicao: function (qtd) { corpoArmas.adicionaMunicao(qtd); },
-          aoGanharXP: function (v, m) { ui.mostraAviso('✓ ' + m + ' (+' + v + ' XP)', 2.5); }
-        });
-        if (ri.interagiu) ui.mostraAviso(ri.texto, 2.5);
+        executaInteracao();
+      } else if (k === 'h') {
+        usaItemComAnimacao('agua_pura');
+      } else if (k === 'q') {
+        usaItemComAnimacao('kit_medico');
+      } else if (k === 'g') {
+        disparaEspecialFogo();
+      } else if (k === 'b') {
+        alternaTecnicaFogo();
+      } else if (k === 't') {
+        if ($('painelTempoFogo')) $('painelTempoFogo').classList.toggle('oculto');
       } else if (k === 'i' || k === 'tab') {
         e.preventDefault();
         if (ui.algumModalAberto() === 'modalInventario') ui.fechaTodosModais();
-        else { ui.atualizaInventarioModal(missoes, jogador, corpoArmas); ui.abreModal('modalInventario'); }
+        else {
+          ui.atualizaInventarioModal(missoes, jogador, corpoArmas, {
+            aoUsarItem: function (tp) {
+              ui.fechaTodosModais();
+              corpoArmas.iniciaAnimacaoItem(tp);
+              audioJogo.tocaUsoItem(tp);
+            }
+          });
+          ui.abreModal('modalInventario');
+        }
       } else if (k === 'm') {
         if (ui.algumModalAberto() === 'modalMapa3D') ui.fechaTodosModais();
         else {
@@ -574,8 +757,47 @@ async function iniciaJogo() {
     if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(function () {});
   };
 
-  // Botões da HUD e Pausa
-  if ($('btnHudInv')) $('btnHudInv').onclick = function () { ui.atualizaInventarioModal(missoes, jogador, corpoArmas); ui.abreModal('modalInventario'); };
+  // Botões da HUD, Ações Rápidas, Tempo do Fogo e Pausa
+  if ($('promptInteracao')) $('promptInteracao').onclick = executaInteracao;
+  if ($('btnRapidoCantil')) $('btnRapidoCantil').onclick = function () { usaItemComAnimacao('agua_pura'); };
+  if ($('btnRapidoKit')) $('btnRapidoKit').onclick = function () { usaItemComAnimacao('kit_medico'); };
+  if ($('btnEspecialFogo')) $('btnEspecialFogo').onclick = disparaEspecialFogo;
+  if ($('btnTrocaTecnicaFogo')) $('btnTrocaTecnicaFogo').onclick = alternaTecnicaFogo;
+  if ($('btnPainelTempoFogo')) $('btnPainelTempoFogo').onclick = function () {
+    if ($('painelTempoFogo')) $('painelTempoFogo').classList.toggle('oculto');
+  };
+  if ($('btnFechaTempoFogo')) $('btnFechaTempoFogo').onclick = function () {
+    if ($('painelTempoFogo')) $('painelTempoFogo').classList.add('oculto');
+  };
+  if ($('btnFogoAntes')) $('btnFogoAntes').onclick = function () { defineEstadoFogo('antes', controleFogo.fase); };
+  if ($('btnFogoQueimando')) $('btnFogoQueimando').onclick = function () { defineEstadoFogo('queimando', controleFogo.fase); };
+  if ($('btnFogoHoje')) $('btnFogoHoje').onclick = function () { defineEstadoFogo('hoje', 1); };
+  if ($('btnFogoPlay')) $('btnFogoPlay').onclick = function () {
+    if (controleFogo.modo !== 'queimando') defineEstadoFogo('queimando', controleFogo.fase);
+    controleFogo.tocando = !controleFogo.tocando;
+    $('btnFogoPlay').textContent = controleFogo.tocando ? '⏸' : '▶';
+  };
+  if ($('rngFaseFogo')) $('rngFaseFogo').oninput = function () {
+    defineEstadoFogo('queimando', (parseFloat($('rngFaseFogo').value) || 0) / 1000);
+  };
+  if ($('btnIrAoFogo')) $('btnIrAoFogo').onclick = function () {
+    garanteFogoCalculado();
+    var orig = fogo.info && fogo.info.origem ? fogo.info.origem : { x: 0, z: 0 };
+    jogador.posicionaNoChao((orig.x || 0) - 24, (orig.z || 0) + 24);
+    defineEstadoFogo('queimando', 0.35);
+    ui.mostraAviso('🔥 Posicionado na frente onde o fogo aconteceu! (X ' + Math.round(orig.x || 0) + ', Z ' + Math.round(orig.z || 0) + ')', 3.2);
+  };
+
+  if ($('btnHudInv')) $('btnHudInv').onclick = function () {
+    ui.atualizaInventarioModal(missoes, jogador, corpoArmas, {
+      aoUsarItem: function (tp) {
+        ui.fechaTodosModais();
+        corpoArmas.iniciaAnimacaoItem(tp);
+        audioJogo.tocaUsoItem(tp);
+      }
+    });
+    ui.abreModal('modalInventario');
+  };
   if ($('btnHudMapa')) $('btnHudMapa').onclick = function () { ui.abreModal('modalMapa3D'); mapa3d.desenhaMapa3D($('canvasMapa3D'), { jogador: jogador.estado, inimigos: combateIA.inimigos, resgates: missoes.alvosResgate, animais: faunaEco.animais, coop: missoes.coop }); };
   if ($('btnHudFoto')) $('btnHudFoto').onclick = function () { var on = jogador.alternaModoFoto(); $('hudFoto').classList.toggle('oculto', !on); $('gradeFoto').classList.toggle('oculto', !(on && $('chkGradeFoto').checked)); };
   if ($('btnHudAereo')) $('btnHudAereo').onclick = function () { var on = jogador.alternaCameraAerea(); $('hudFoto').classList.toggle('oculto', !on); };
@@ -617,9 +839,131 @@ async function iniciaJogo() {
     };
   });
 
+  // Customização de HUD, Opacidade, Escala, Lado e Arraste de Botões
+  var HUD_CFG_KEY = 'guardiao_rr_hud_cfg';
+  var hudCfgPadrao = {
+    visClima: true, visBussola: true, visMapa: true, visVitais: true, visArmas: true, visFogo: true,
+    escala: 100, opacidade: 90, lado: 'destro', autoColeta: true, posicoes: {}
+  };
+  var hudCfg = Object.assign({}, hudCfgPadrao);
+  try {
+    var rawHud = localStorage.getItem(HUD_CFG_KEY);
+    if (rawHud) Object.assign(hudCfg, JSON.parse(rawHud));
+  } catch (eH) {}
+
+  function salvaHudCfg() {
+    try { localStorage.setItem(HUD_CFG_KEY, JSON.stringify(hudCfg)); } catch (eH) {}
+  }
+
+  function aplicaConfigHud() {
+    var mapaVis = [
+      ['hudTopoEsq', hudCfg.visClima],
+      ['hudTopoCentro', hudCfg.visBussola],
+      ['hudTopoDir', hudCfg.visMapa],
+      ['hudBaseEsq', hudCfg.visVitais],
+      ['hudBaseDir', hudCfg.visArmas],
+      ['hudAcoesRapidas', hudCfg.visFogo]
+    ];
+    mapaVis.forEach(function (par) {
+      if ($(par[0])) $(par[0]).classList.toggle('oculto', !par[1]);
+    });
+    var ct = $('controlesTouch');
+    if (ct) {
+      ct.style.setProperty('--touch-scale', ((hudCfg.escala || 100) / 100).toFixed(2));
+      ct.style.setProperty('--touch-opacidade', ((hudCfg.opacidade || 90) / 100).toFixed(2));
+      ct.classList.toggle('touch-canhoto', hudCfg.lado === 'canhoto');
+    }
+    var arrastaveis = { joyBase: $('joyBase'), touchPad: document.querySelector('.touch-pad-dir'), acoes: $('hudAcoesRapidas') };
+    Object.keys(arrastaveis).forEach(function (k) {
+      var el = arrastaveis[k];
+      if (!el) return;
+      var pos = hudCfg.posicoes && hudCfg.posicoes[k];
+      if (pos && isFinite(pos.left) && isFinite(pos.top)) {
+        el.style.left = pos.left + 'px';
+        el.style.top = pos.top + 'px';
+        el.style.right = 'auto';
+        el.style.bottom = 'auto';
+      } else {
+        el.style.left = ''; el.style.top = ''; el.style.right = ''; el.style.bottom = '';
+      }
+    });
+    if ($('cfgVisClima')) $('cfgVisClima').checked = !!hudCfg.visClima;
+    if ($('cfgVisBussola')) $('cfgVisBussola').checked = !!hudCfg.visBussola;
+    if ($('cfgVisMapa')) $('cfgVisMapa').checked = !!hudCfg.visMapa;
+    if ($('cfgVisVitais')) $('cfgVisVitais').checked = !!hudCfg.visVitais;
+    if ($('cfgVisArmas')) $('cfgVisArmas').checked = !!hudCfg.visArmas;
+    if ($('cfgVisFogo')) $('cfgVisFogo').checked = !!hudCfg.visFogo;
+    if ($('cfgTouchEscala')) { $('cfgTouchEscala').value = String(hudCfg.escala || 100); if ($('lblTouchEscala')) $('lblTouchEscala').textContent = hudCfg.escala || 100; }
+    if ($('cfgTouchOpacidade')) { $('cfgTouchOpacidade').value = String(hudCfg.opacidade || 90); if ($('lblTouchOpacidade')) $('lblTouchOpacidade').textContent = hudCfg.opacidade || 90; }
+    if ($('cfgTouchLado')) $('cfgTouchLado').value = hudCfg.lado || 'destro';
+    if ($('cfgAutoColeta')) $('cfgAutoColeta').value = hudCfg.autoColeta ? '1' : '0';
+  }
+  aplicaConfigHud();
+
+  var editandoLayout = false;
+  function ativaModoEdicaoHud(on) {
+    editandoLayout = !!on;
+    if ($('hud')) $('hud').classList.toggle('editando-layout', editandoLayout);
+    if ($('barraEdicaoHud')) $('barraEdicaoHud').classList.toggle('oculto', !editandoLayout);
+    if (editandoLayout) {
+      if ($('controlesTouch')) $('controlesTouch').classList.remove('oculto');
+      ui.fechaTodosModais();
+      estadoApp = 'jogando';
+    } else {
+      atualizaVisibilidadeTouch();
+    }
+  }
+
+  function ligaArrasteElemento(el, chave) {
+    if (!el) return;
+    var drag = null;
+    el.addEventListener('pointerdown', function (e) {
+      if (!editandoLayout) return;
+      var r = el.getBoundingClientRect();
+      drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, id: e.pointerId };
+      if (el.setPointerCapture) try { el.setPointerCapture(e.pointerId); } catch (er) {}
+      e.preventDefault();
+      e.stopPropagation();
+    }, true);
+    el.addEventListener('pointermove', function (e) {
+      if (!editandoLayout || !drag || e.pointerId !== drag.id) return;
+      var lx = Math.max(8, Math.min(window.innerWidth - 60, Math.round(e.clientX - drag.dx)));
+      var ly = Math.max(8, Math.min(window.innerHeight - 60, Math.round(e.clientY - drag.dy)));
+      el.style.left = lx + 'px';
+      el.style.top = ly + 'px';
+      el.style.right = 'auto';
+      el.style.bottom = 'auto';
+      if (!hudCfg.posicoes) hudCfg.posicoes = {};
+      hudCfg.posicoes[chave] = { left: lx, top: ly };
+      e.preventDefault();
+    });
+    el.addEventListener('pointerup', function () { drag = null; });
+    el.addEventListener('pointercancel', function () { drag = null; });
+  }
+  ligaArrasteElemento($('joyBase'), 'joyBase');
+  ligaArrasteElemento(document.querySelector('.touch-pad-dir'), 'touchPad');
+  ligaArrasteElemento($('hudAcoesRapidas'), 'acoes');
+
+  if ($('btnEditarLayoutTouch')) $('btnEditarLayoutTouch').onclick = function () { ativaModoEdicaoHud(true); };
+  if ($('btnSalvarLayoutHud')) $('btnSalvarLayoutHud').onclick = function () {
+    salvaHudCfg();
+    ativaModoEdicaoHud(false);
+    ui.mostraAviso('Layout do HUD e botões salvo!', 2.4);
+  };
+  function resetLayoutHud() {
+    hudCfg = Object.assign({}, hudCfgPadrao, { posicoes: {} });
+    salvaHudCfg();
+    aplicaConfigHud();
+    ui.mostraAviso('Layout padrão do HUD restaurado!', 2.2);
+  }
+  if ($('btnResetLayoutHud')) $('btnResetLayoutHud').onclick = resetLayoutHud;
+  if ($('btnResetLayoutTouch')) $('btnResetLayoutTouch').onclick = resetLayoutHud;
+
   // Configurações Gráficas e Áudio
   if ($('cfgSens')) $('cfgSens').oninput = function () { $('lblSens').textContent = $('cfgSens').value; };
   if ($('cfgVol')) $('cfgVol').oninput = function () { $('lblVol').textContent = $('cfgVol').value; };
+  if ($('cfgTouchEscala')) $('cfgTouchEscala').oninput = function () { $('lblTouchEscala').textContent = $('cfgTouchEscala').value; };
+  if ($('cfgTouchOpacidade')) $('cfgTouchOpacidade').oninput = function () { $('lblTouchOpacidade').textContent = $('cfgTouchOpacidade').value; };
   if ($('btnAplicarCfg')) $('btnAplicarCfg').onclick = function () {
     var q = parseInt($('cfgQualidade').value, 10) || 3;
     var esc = parseFloat($('cfgEscala').value) || 1.0;
@@ -634,6 +978,18 @@ async function iniciaJogo() {
     if (hudMode === 'minimalista') $('hud').classList.add('hud-minimalista');
     if (hudMode === 'oculto') $('hud').classList.add('hud-oculto');
     if ($('cfgSkin') && corpoArmas.defineSkin) corpoArmas.defineSkin($('cfgSkin').value);
+    if ($('cfgVisClima')) hudCfg.visClima = $('cfgVisClima').checked;
+    if ($('cfgVisBussola')) hudCfg.visBussola = $('cfgVisBussola').checked;
+    if ($('cfgVisMapa')) hudCfg.visMapa = $('cfgVisMapa').checked;
+    if ($('cfgVisVitais')) hudCfg.visVitais = $('cfgVisVitais').checked;
+    if ($('cfgVisArmas')) hudCfg.visArmas = $('cfgVisArmas').checked;
+    if ($('cfgVisFogo')) hudCfg.visFogo = $('cfgVisFogo').checked;
+    if ($('cfgTouchEscala')) hudCfg.escala = parseInt($('cfgTouchEscala').value, 10) || 100;
+    if ($('cfgTouchOpacidade')) hudCfg.opacidade = parseInt($('cfgTouchOpacidade').value, 10) || 90;
+    if ($('cfgTouchLado')) hudCfg.lado = $('cfgTouchLado').value || 'destro';
+    if ($('cfgAutoColeta')) hudCfg.autoColeta = $('cfgAutoColeta').value !== '0';
+    salvaHudCfg();
+    aplicaConfigHud();
     atualizaVisibilidadeTouch();
     $('modalConfig').classList.add('oculto');
     if (estadoApp === 'pausa') $('menuPausa').classList.remove('oculto');
@@ -809,6 +1165,8 @@ async function iniciaJogo() {
       jogador.estado.lanterna = !jogador.estado.lanterna;
       $('btnTouchLanterna').classList.toggle('ativo', jogador.estado.lanterna);
     });
+    if ($('btnTouchInteragir')) $('btnTouchInteragir').addEventListener('click', executaInteracao);
+    if ($('btnTouchEspecial')) $('btnTouchEspecial').addEventListener('click', disparaEspecialFogo);
   })();
 
   // Modo Foto
@@ -858,6 +1216,7 @@ async function iniciaJogo() {
 
   function quadro(agora) {
     requestAnimationFrame(quadro);
+    try {
     var dtMs = agora - ultimo, dt = Math.min(0.05, Math.max(0.001, dtMs / 1000));
     ultimo = agora;
     tempo += dt;
@@ -904,7 +1263,18 @@ async function iniciaJogo() {
     var pend = fila.pendentes();
     fila.executa(carregado ? ORCAMENTO_MS : ORCAMENTO_CARGA_MS, function () { return terreno.bytesQuadro + flora.bytesQuadro > ORCAMENTO_BYTES; });
     terreno.fimDeQuadro(); flora.fimDeQuadro();
+    if (!pausado && controleFogo.tocando && controleFogo.modo === 'queimando') {
+      var nfFogo = controleFogo.fase + dt * 0.045;
+      if (nfFogo >= 1) {
+        nfFogo = 1;
+        controleFogo.tocando = false;
+      }
+      defineEstadoFogo('queimando', nfFogo);
+    }
     fogo.atualiza(dt, pose.x, pose.z, ag);
+
+    especialFogo = Math.min(100, especialFogo + dt * 14);
+    flashEspecial.t = Math.max(0, flashEspecial.t - dt);
 
     var clAtual = campo.classe ? campo.classe(pose.x, pose.z) : 1;
     var climaSt = clima.atualiza(pausado ? 0 : dt, {
@@ -917,16 +1287,27 @@ async function iniciaJogo() {
         R.extras[e].atualiza(dt, pose, ag);
       }
     }
-    if (feixesSol) {
-      if (cfgVisual.godRays) feixesSol.atualiza(dt, pose, ag);
+    if (feixesSol && cfgVisual.godRays) {
+      feixesSol.atualiza(dt, pose, ag);
     }
-    arVivo.atualiza(dt, pose, ag);
+    if (arVivo) arVivo.atualiza(dt, pose, ag);
 
     if (!pausado) {
       corpoArmas.atualiza(dt, jogador.estado);
       combateIA.atualiza(dt, jogador.estado, {
         dificuldade: dificuldade,
         aoTiroInimigo: function (ini) { audioJogo.tocaTiro('rifle', ini.x - pose.x, ini.y - pose.y, ini.z - pose.z); },
+        aoAbater: function () {
+          missoes.registraAbate({
+            aoGanharXP: function (v, m) { ui.mostraAviso('🎯 ' + m + ' (+' + v + ' XP)', 2.5); }
+          });
+        },
+        aoDestruir: function (obj) {
+          missoes.registraDestruicao(obj, {
+            aoGanharXP: function (v, m) { ui.mostraAviso('💥 ' + m + ' (+' + v + ' XP)', 2.5); }
+          });
+        },
+        aoExplodir: function (ex, ey, ez) { audioJogo.tocaExplosao(ex - pose.x, ey - pose.y, ez - pose.z); },
         aoDanoJogador: function (dmg) {
           jogador.aplicaDano(dmg);
           if (jogador.estado.vida <= 0) {
@@ -938,6 +1319,13 @@ async function iniciaJogo() {
           }
         }
       });
+      if (hudCfg.autoColeta) {
+        var rAuto = missoes.autoColetaProxima(jogador, combateIA, {
+          aoPegarMunicao: function (qtd) { corpoArmas.adicionaMunicao(qtd); },
+          aoGanharXP: function (v, m) { ui.mostraAviso('🖐 ' + m + ' (+' + v + ' XP)', 2.2); }
+        });
+        if (rAuto && rAuto.interagiu) ui.mostraAviso('🖐 ' + rAuto.texto, 2.2);
+      }
       faunaEco.atualiza(dt, pose, climaSt.horaDia);
       missoes.atualiza(dt, jogador.estado);
 
@@ -963,7 +1351,9 @@ async function iniciaJogo() {
         solY: U.sol[1],
         fadiga: jogador.estado.fadiga,
         mergulhando: jogador.estado.mergulhando,
-        naVegetacao: jogador.estado.naVegetacao
+        naVegetacao: jogador.estado.naVegetacao,
+        fogo: controleFogo.modo === 'queimando' ? 0.65 : (combateIA.focosTaticos.length ? 0.5 : 0),
+        queimado: controleFogo.modo === 'hoje'
       });
     }
 
@@ -999,7 +1389,9 @@ async function iniciaJogo() {
       dofExtra: jogador.estado.modoFoto ? (parseFloat($('rngDofFoto').value) || 0) / 100 : 0,
       miraLuneta: armaAt.tipo === 'rifle' && jogador.estado.mirando,
       modoCameraFoto: armaAt.tipo === 'camera' && jogador.estado.mirando,
-      zoom: jogador.estado.zoomAtual || zoomAlvo
+      zoom: jogador.estado.zoomAtual || zoomAlvo,
+      animItem: corpoArmas.estadoAnimacaoItem(),
+      flashEspecial: flashEspecial
     });
 
     if (estadoApp === 'jogando') {
@@ -1020,13 +1412,27 @@ async function iniciaJogo() {
         patente: missoes.patente(),
         xp: missoes.xp(),
         modo: missoes.modo(),
-        prompt: missoes.promptProximo(jogador.estado, combateIA),
+        inventario: missoes.inventario,
+        naAguaOuChuva: naAguaOuChuvaAtual(),
+        especialFogo: especialFogo,
+        tecnicaFogo: tecnicaFogo,
+        prompt: missoes.promptProximo(jogador.estado, combateIA, { naAgua: naAguaOuChuvaAtual(), chuva: climaSt.chuva }),
         dialogo: missoes.dialogoAtual()
       });
       mapa3d.desenhaMiniMapa($('miniMapa'), { jogador: jogador.estado, inimigos: combateIA.inimigos, resgates: missoes.alvosResgate });
     }
+    } catch (eQ) {
+      console.error('Erro no quadro:', eQ);
+      if (!carregado && window.__jogoCarga && window.__jogoCarga.mostraErro) {
+        window.__jogoCarga.mostraErro('Erro ao renderizar 3D: ' + (eQ && eQ.message || eQ));
+      }
+    }
   }
 
+  window.__jogoDiag = {
+    modoLeve: modoLeve, modoUltraLeve: modoUltraLeve, ehTouch: ehTouch,
+    nivel: nivel, baseDpr: baseDpr, maxFragTex: maxFragTex, maxCombTex: maxCombTex
+  };
   window.__jogo = {
     clima: clima, jogador: jogador, corpoArmas: corpoArmas, combateIA: combateIA,
     faunaEco: faunaEco, audioJogo: audioJogo, missoes: missoes, mapa3d: mapa3d,
@@ -1038,5 +1444,7 @@ async function iniciaJogo() {
 
 iniciaJogo().catch(function (e) {
   console.error(e);
-  if ($('cargaEtapa')) $('cargaEtapa').textContent = 'Erro ao iniciar o jogo: ' + (e && e.message || e);
+  var msg = 'Erro ao iniciar o jogo: ' + (e && e.message || e);
+  if ($('cargaEtapa')) $('cargaEtapa').textContent = msg;
+  if (window.__jogoCarga && window.__jogoCarga.mostraErro) window.__jogoCarga.mostraErro(msg);
 });

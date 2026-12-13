@@ -32,6 +32,12 @@
         <span id="cargaEtapa">Preparando ambiente…</span>
         <span id="cargaProgresso">0%</span>
       </div>
+      <div id="cargaDiag" class="carga-diag">Aguardando módulos…</div>
+      <div id="cargaErro" class="carga-erro oculto" role="alert"></div>
+      <div id="cargaAcoes" class="carga-acoes oculto">
+        <a id="btnCargaLeve" class="btn-destaque" href="?id=1013596&leve=1">⚡ Abrir em Modo Ultra-Leve (Celular)</a>
+        <button id="btnCargaLimpar" class="btn-sec" type="button">🔄 Limpar Cache e Recarregar</button>
+      </div>
       <div class="carga-dicas">
         <strong>Controles rápidos:</strong>
         <span>WASD</span> Mover · <span>Shift</span> Correr · <span>C</span> Agachar · <span>Espaço</span> Pular/Escalar/Nadar ·
@@ -172,7 +178,7 @@
       <span class="mira-ponto"></span>
     </div>
     <div id="danoDirecao" aria-hidden="true"></div>
-    <div id="promptInteracao" class="oculto">[E] Interagir</div>
+    <button type="button" id="promptInteracao" class="oculto">[E] Interagir</button>
     <div id="avisoJogo" class="oculto"></div>
     <div id="avisoBorda" class="oculto">⚠ Limite do setor de 2 km² — Retorne à área de operação ou use o Mapa 3D para expandir/migrar de setor</div>
 
@@ -232,6 +238,44 @@
       </div>
     </div>
 
+    <!-- Barra Rápida de Sobrevivência (Cantil/Kit) e Controle do Fogo -->
+    <div id="hudAcoesRapidas" class="hud-bloco" aria-label="Ações Rápidas e Técnica do Fogo">
+      <button type="button" id="btnRapidoCantil" title="Beber Cantil / Encher na Água [H]">💧 Cantil (2) [H]</button>
+      <button type="button" id="btnRapidoKit" title="Aplicar Kit Médico [Q]">🩹 Kit (1) [Q]</button>
+      <button type="button" id="btnEspecialFogo" title="Ativar Técnica de Fogo [G]">
+        <span id="txtEspecialFogo">🔥 Contra-Fogo [G]</span>
+        <span class="esp-barra"><i id="barEspecialFogo"></i></span>
+      </button>
+      <button type="button" id="btnTrocaTecnicaFogo" title="Alternar Técnica [B]">⇄ Técnica [B]</button>
+      <button type="button" id="btnPainelTempoFogo" title="Controle do Tempo do Incêndio [T]">⏱ Fogo [T]</button>
+    </div>
+
+    <!-- Painel Flutuante: Linha do Tempo do Fogo Real -->
+    <div id="painelTempoFogo" class="hud-bloco oculto" role="region" aria-label="Linha do Tempo do Incêndio">
+      <div class="fogo-cab">
+        <strong>🔥 Linha do Tempo do Incêndio Real</strong>
+        <button type="button" id="btnFechaTempoFogo" class="btn-peq">✕</button>
+      </div>
+      <div class="fogo-modos">
+        <button type="button" id="btnFogoAntes" class="btn-peq ativo">🌿 Antes</button>
+        <button type="button" id="btnFogoQueimando" class="btn-peq">🔥 Queimando</button>
+        <button type="button" id="btnFogoHoje" class="btn-peq">🪨 Pós-Fogo</button>
+      </div>
+      <div class="fogo-slider">
+        <button type="button" id="btnFogoPlay" class="btn-peq" title="Reproduzir/Pausar Avanço">▶</button>
+        <input id="rngFaseFogo" type="range" min="0" max="1000" value="350">
+        <span id="txtFaseFogo">35%</span>
+      </div>
+      <button type="button" id="btnIrAoFogo" class="btn-peq btn-destaque" style="width:100%">🧭 Ir onde o fogo aconteceu</button>
+    </div>
+
+    <!-- Barra de Edição de Layout do HUD/Botões -->
+    <div id="barraEdicaoHud" class="hud-bloco oculto">
+      <span>Arraste joystick, botões ou barra rápida para posicionar</span>
+      <button type="button" id="btnSalvarLayoutHud" class="btn-peq btn-destaque">✓ Salvar Layout</button>
+      <button type="button" id="btnResetLayoutHud" class="btn-peq">↺ Restaurar</button>
+    </div>
+
     <!-- Controles Touch para Android / Tablet -->
     <div id="controlesTouch" class="oculto" aria-label="Controles Touch Android">
       <div id="joyBase" role="slider" aria-label="Joystick de Movimento">
@@ -239,12 +283,14 @@
       </div>
       <div class="touch-pad-dir">
         <div class="touch-linha-aux">
+          <button type="button" id="btnTouchEspecial" class="btn-touch peq" title="Técnica de Fogo">🔥</button>
           <button type="button" id="btnTouchZoomMenos" class="btn-touch peq" title="Menos Zoom">−</button>
           <button type="button" id="btnTouchZoomMais" class="btn-touch peq" title="Mais Zoom">+</button>
           <button type="button" id="btnTouchRecarregar" class="btn-touch peq" title="Recarregar">↻ R</button>
           <button type="button" id="btnTouchLanterna" class="btn-touch peq" title="Lanterna">🔦</button>
         </div>
         <div class="touch-linha-prin">
+          <button type="button" id="btnTouchInteragir" class="btn-touch med">🖐 PEGAR</button>
           <button type="button" id="btnTouchAgachar" class="btn-touch med">⬇</button>
           <button type="button" id="btnTouchPular" class="btn-touch med">⬆</button>
           <button type="button" id="btnTouchMirar" class="btn-touch med">🔭 MIRA</button>
@@ -425,6 +471,43 @@
             <option value="off">Desligado</option>
           </select>
         </label>
+        <label class="campo">
+          <span>Auto-Coleta ao Passar Perto</span>
+          <select id="cfgAutoColeta">
+            <option value="1" selected>Ativada (Automática + Botão)</option>
+            <option value="0">Desativada (Somente Botão/Tecla)</option>
+          </select>
+        </label>
+        <label class="campo">
+          <span>Tamanho dos Botões Touch (<span id="lblTouchEscala">100</span>%)</span>
+          <input id="cfgTouchEscala" type="range" min="75" max="135" step="5" value="100">
+        </label>
+        <label class="campo">
+          <span>Opacidade dos Controles (<span id="lblTouchOpacidade">90</span>%)</span>
+          <input id="cfgTouchOpacidade" type="range" min="35" max="100" step="5" value="90">
+        </label>
+        <label class="campo">
+          <span>Lado do Joystick</span>
+          <select id="cfgTouchLado">
+            <option value="destro" selected>Esquerda (Padrão)</option>
+            <option value="canhoto">Direita (Invertido)</option>
+          </select>
+        </label>
+      </div>
+      <div class="hud-cfg-vis" style="margin-top:12px">
+        <strong style="display:block;margin-bottom:6px;font-size:12.5px;color:#f0b95b">Elementos Visíveis no HUD:</strong>
+        <div class="cfg-checks">
+          <label><input id="cfgVisClima" type="checkbox" checked> Clima/Hora</label>
+          <label><input id="cfgVisBussola" type="checkbox" checked> Bússola/Missão</label>
+          <label><input id="cfgVisMapa" type="checkbox" checked> Mini-Mapa</label>
+          <label><input id="cfgVisVitais" type="checkbox" checked> Vitais/Cantil</label>
+          <label><input id="cfgVisArmas" type="checkbox" checked> Barra de Armas</label>
+          <label><input id="cfgVisFogo" type="checkbox" checked> Ações Rápidas &amp; Fogo</label>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+          <button type="button" id="btnEditarLayoutTouch" class="btn-sec">✋ Reposicionar Botões na Tela</button>
+          <button type="button" id="btnResetLayoutTouch" class="btn-sec">↺ Restaurar HUD Padrão</button>
+        </div>
       </div>
       <div class="cfg-rodape">
         <button type="button" id="btnAplicarCfg" class="btn-primario">✓ Aplicar e Fechar</button>
@@ -503,6 +586,102 @@
     </div>
   </div>
 
+  <!-- Diagnóstico precoce da tela de carregamento (captura erros e progresso em celulares) -->
+  <script>
+    (function () {
+      var t0 = Date.now(), bytes = 0, nArq = 0;
+      var tela = document.getElementById('telaCarga');
+      var elDiag = document.getElementById('cargaDiag');
+      var elErro = document.getElementById('cargaErro');
+      var elAcoes = document.getElementById('cargaAcoes');
+      var elEtapa = document.getElementById('cargaEtapa');
+      var btnLeve = document.getElementById('btnCargaLeve');
+      var btnLimpar = document.getElementById('btnCargaLimpar');
+      try {
+        var q = new URLSearchParams(location.search);
+        if (btnLeve) {
+          q.set('leve', '1');
+          btnLeve.href = '?' + q.toString();
+        }
+      } catch (e) {}
+
+      function telaAtiva() {
+        return tela && !tela.classList.contains('oculto');
+      }
+      function mostraErro(msg) {
+        var txt = String(msg || 'Erro desconhecido ao carregar');
+        if (elEtapa) elEtapa.textContent = 'Falha no carregamento';
+        if (elErro) {
+          elErro.textContent = txt;
+          elErro.classList.remove('oculto');
+        }
+        if (elAcoes) elAcoes.classList.remove('oculto');
+        window.__jogoCarga.erro = txt;
+      }
+      window.__jogoCarga = {
+        etapa: 'Preparando…',
+        erro: null,
+        setEtapa: function (t) {
+          if (t) window.__jogoCarga.etapa = t;
+          if (elEtapa && t) elEtapa.textContent = t;
+        },
+        mostraErro: mostraErro
+      };
+
+      window.addEventListener('error', function (ev) {
+        if (!telaAtiva()) return;
+        var src = ev.filename ? ' (' + ev.filename.split('/').pop() + ':' + (ev.lineno || 0) + ')' : '';
+        mostraErro('Erro: ' + (ev.message || ev) + src);
+      });
+      window.addEventListener('unhandledrejection', function (ev) {
+        if (!telaAtiva()) return;
+        var r = ev.reason;
+        mostraErro('Falha assíncrona: ' + (r && r.message ? r.message : String(r || 'desconhecida')));
+      });
+
+      try {
+        if (window.PerformanceObserver) {
+          new PerformanceObserver(function (list) {
+            list.getEntries().forEach(function (x) {
+              bytes += x.encodedBodySize || x.transferSize || 0;
+              nArq++;
+            });
+          }).observe({ type: 'resource', buffered: true });
+        }
+      } catch (e) {}
+
+      var timer = setInterval(function () {
+        if (!telaAtiva()) { clearInterval(timer); return; }
+        var seg = Math.round((Date.now() - t0) / 1000);
+        var mb = (bytes / 1048576).toFixed(1).replace('.', ',');
+        if (elDiag) elDiag.textContent = 'Baixado: ' + mb + ' MB · ' + nArq + ' arquivos · ' + seg + ' s';
+        if (seg >= 16 && elAcoes && elAcoes.classList.contains('oculto')) {
+          elAcoes.classList.remove('oculto');
+          if (elDiag) elDiag.textContent += ' · Demorando no celular? Tente o Modo Ultra-Leve ou limpe o cache.';
+        }
+      }, 600);
+
+      if (btnLimpar) {
+        btnLimpar.addEventListener('click', async function () {
+          btnLimpar.disabled = true;
+          btnLimpar.textContent = 'Limpando cache…';
+          try {
+            if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
+              var regs = await navigator.serviceWorker.getRegistrations();
+              await Promise.all(regs.map(function (r) { return r.unregister(); }));
+            }
+            if (window.caches && caches.keys) {
+              var ks = await caches.keys();
+              await Promise.all(ks.filter(function (k) { return k.indexOf('guardiao-rr-') === 0; }).map(function (k) { return caches.delete(k); }));
+            }
+          } catch (e) {}
+          var u = new URL(location.href);
+          u.searchParams.set('nocache', String(Date.now()));
+          location.replace(u.toString());
+        });
+      }
+    })();
+  </script>
   <!-- Scripts base do motor existente -->
   <script src="../../nucleo/modelo.js"></script>
   <script src="../../nucleo/avanco.js"></script>

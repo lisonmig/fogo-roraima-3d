@@ -131,6 +131,51 @@ export function criaAudioJogo() {
     ruidoCurto(0.06, 1950 + Math.random() * 900, 'bandpass', 3.2, 0.12, master);
   }
 
+  function tocaUsoItem(tipo) {
+    if (!garante()) return;
+    var agora = ctx.currentTime;
+    if (tipo === 'agua_pura') {
+      [0, 0.19, 0.38].forEach(function (off, i) {
+        setTimeout(function () {
+          ruidoCurto(0.11, 520 + i * 160, 'bandpass', 3.5, 0.18, master);
+        }, Math.round(off * 1000));
+      });
+    } else if (tipo === 'kit_medico') {
+      ruidoCurto(0.22, 1200, 'bandpass', 1.8, 0.15, master);
+      var o1 = ctx.createOscillator(), g1 = ctx.createGain();
+      o1.type = 'sine';
+      o1.frequency.setValueAtTime(440, agora);
+      o1.frequency.exponentialRampToValueAtTime(660, agora + 0.25);
+      g1.gain.setValueAtTime(0.001, agora);
+      g1.gain.linearRampToValueAtTime(0.09, agora + 0.04);
+      g1.gain.exponentialRampToValueAtTime(0.0001, agora + 0.32);
+      o1.connect(g1); g1.connect(master);
+      o1.start(agora); o1.stop(agora + 0.34);
+    } else {
+      [392, 523.25, 659.25].forEach(function (freq, idx) {
+        var o = ctx.createOscillator(), g = ctx.createGain();
+        var t0 = agora + idx * 0.09;
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(freq, t0);
+        g.gain.setValueAtTime(0.001, t0);
+        g.gain.linearRampToValueAtTime(0.08, t0 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.22);
+        o.connect(g); g.connect(master);
+        o.start(t0); o.stop(t0 + 0.24);
+      });
+    }
+  }
+
+  function tocaEspecialFogo(modo) {
+    if (!garante()) return;
+    if (modo === 'chamas') {
+      ruidoCurto(0.55, 280, 'bandpass', 1.2, 0.42, master);
+      setTimeout(function () { ruidoCurto(0.4, 620, 'bandpass', 1.5, 0.26, master); }, 120);
+    } else {
+      ruidoCurto(0.50, 950, 'highpass', 1.1, 0.35, master);
+    }
+  }
+
   function tocaRespiracao(fadiga) {
     if (!ctx || !master) return;
     var amp = 0.018 + fadiga * 0.055;
@@ -231,6 +276,8 @@ export function criaAudioJogo() {
     tocaTrovao: tocaTrovao,
     tocaRecarga: tocaRecarga,
     tocaGalho: tocaGalho,
+    tocaUsoItem: tocaUsoItem,
+    tocaEspecialFogo: tocaEspecialFogo,
     atualiza: atualiza,
     ativo: function () { return !!(ctx && ctx.state === 'running'); }
   };

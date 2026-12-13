@@ -226,7 +226,7 @@ export function criaJogadorFPS(ctx) {
     if (mag > 1) { frente /= mag; lado /= mag; }
 
     st.agachado = !!(teclas['c'] || teclas['control'] || touchInput.agachar);
-    var querCorrer = !!(teclas['shift'] || touchInput.correr) && mag > 0.1 && !st.agachado && st.estamina > 8;
+    var querCorrer = !!(teclas['shift'] || touchInput.correr) && mag > 0.1 && !st.agachado && st.estamina > 3;
     var querPular = !!(teclas[' '] || touchInput.pular);
     st.correndo = querCorrer;
 
@@ -259,7 +259,7 @@ export function criaJogadorFPS(ctx) {
     var velBase = st.nadando ? 3.2 : (st.agachado ? 2.6 : (st.correndo ? 7.4 : 4.5));
     if (st.naLama) velBase *= 0.72;
     if (st.mirando) velBase *= 0.65;
-    if (st.estamina < 15) velBase *= 0.75;
+    if (st.estamina < 8) velBase *= 0.88;
 
     var sy = Math.sin(st.yaw), cy = Math.cos(st.yaw);
     var dirX = -sy * frente + cy * lado;
@@ -277,7 +277,7 @@ export function criaJogadorFPS(ctx) {
       st.vy *= Math.exp(-dt * 4.5);
       st.noChao = false;
     } else {
-      if (querPular && st.noChao && st.estamina > 8) {
+      if (querPular && st.noChao && st.estamina > 3) {
         // Verifica se há obstáculo/degrau para escalar (mantle)
         var chaoFrente = chaoEm(st.x - sy * 1.1, st.z - cy * 1.1);
         if (chaoFrente - chao > 0.55 && chaoFrente - chao < 2.2) {
@@ -287,7 +287,7 @@ export function criaJogadorFPS(ctx) {
           st.vy = 6.2;
         }
         st.noChao = false;
-        st.estamina = Math.max(0, st.estamina - 10);
+        st.estamina = Math.max(0, st.estamina - 4);
       }
       st.vy -= 19.6 * dt;
     }
@@ -348,15 +348,19 @@ export function criaJogadorFPS(ctx) {
     // 6. Sobrevivência: fadiga, hidratação, energia, oxigênio
     var taxaDif = env.dificuldade === 'sobrevivente' ? 1.45 : env.dificuldade === 'dificil' ? 1.2 : env.dificuldade === 'facil' ? 0.7 : 1.0;
     if (st.correndo || (st.nadando && mag > 0.1)) {
-      st.estamina = clamp(st.estamina - dt * 16.5 * taxaDif, 0, st.estaminaMax);
+      st.estamina = clamp(st.estamina - dt * 5.8 * taxaDif, 0, st.estaminaMax);
     } else {
-      var recup = st.agachado ? 18 : 13;
+      var recup = st.agachado ? 30 : (mag < 0.1 ? 26 : 19);
       st.estamina = clamp(st.estamina + dt * recup, 0, st.estaminaMax);
     }
     st.fadiga = clamp(1 - st.estamina / st.estaminaMax, 0, 1);
 
-    st.hidratacao = clamp(st.hidratacao - dt * (0.09 + (st.correndo ? 0.16 : 0)) * taxaDif, 0, 100);
-    st.energia = clamp(st.energia - dt * 0.06 * taxaDif, 0, 100);
+    st.hidratacao = clamp(st.hidratacao - dt * (0.028 + (st.correndo ? 0.042 : 0)) * taxaDif, 0, 100);
+    if (!st.correndo && st.hidratacao > 30) {
+      st.energia = clamp(st.energia + dt * 2.5, 0, 100);
+    } else {
+      st.energia = clamp(st.energia - dt * 0.015 * taxaDif, 0, 100);
+    }
     if (st.hidratacao < 5 || st.energia < 5) {
       st.vida = clamp(st.vida - dt * 1.4 * taxaDif, 0, st.vidaMax);
     }
@@ -382,10 +386,13 @@ export function criaJogadorFPS(ctx) {
     st.danoRecente = 0.45;
   }
 
-  function cura(vida, hidratacao, energia) {
+  function cura(vida, hidratacao, energia, estamina) {
     if (vida) st.vida = clamp(st.vida + vida, 0, st.vidaMax);
     if (hidratacao) st.hidratacao = clamp(st.hidratacao + hidratacao, 0, 100);
     if (energia) st.energia = clamp(st.energia + energia, 0, 100);
+    if (estamina || hidratacao || energia) {
+      st.estamina = clamp(st.estamina + Math.max(estamina || 0, 35), 0, st.estaminaMax);
+    }
   }
 
   function poseAtual() {

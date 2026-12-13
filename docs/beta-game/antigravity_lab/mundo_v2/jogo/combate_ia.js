@@ -42,6 +42,8 @@ function mat4TRS(tx, ty, tz, rx, ry, rz, sx, sy, sz) {
 export function criaCombateIA(gl, ctx) {
   ctx = ctx || {};
   var campo = ctx.campo;
+  var mobile = !!ctx.mobile;
+  var ultraLeve = !!ctx.ultraLeve;
   var prog = gl ? criaPrograma(gl, 'combate_pbr', { vs: PBR_WORLD_VS, fs: PBR_WORLD_FS }) : null;
 
   var capsula = gl ? criaCapsulaUV(gl, 12) : null;
@@ -68,30 +70,38 @@ export function criaCombateIA(gl, ctx) {
     matMetal = { dif: criaTexturaSolida(gl, 100, 96, 92, 255), nor: texNorFlat, arm: criaTexturaSolida(gl, 230, 110, 185, 255) };
     matSolido = { dif: texBranco, nor: texNorFlat, arm: texArmFosco };
 
-    var basePbr = new URL('./assets_pbr/', import.meta.url).href;
-    carregaMaterialPBR(gl, basePbr + 'texturas/couro/').then(function (m) {
-      matCouro = { dif: m.dif, nor: m.nor || texNorFlat, arm: m.arm || texArmFosco };
-    }).catch(function () {});
-    carregaMaterialPBR(gl, basePbr + 'texturas/metal_ferrugem/').then(function (m) {
-      matMetal = { dif: m.dif, nor: m.nor || texNorFlat, arm: m.arm || texArmFosco };
-    }).catch(function () {});
+    if (!ultraLeve) {
+      var basePbr = new URL('./assets_pbr/', import.meta.url).href;
+      var carregaExtrasCombate = function () {
+        carregaMaterialPBR(gl, basePbr + 'texturas/couro/').then(function (m) {
+          matCouro = { dif: m.dif, nor: m.nor || texNorFlat, arm: m.arm || texArmFosco };
+        }).catch(function () {});
+        carregaMaterialPBR(gl, basePbr + 'texturas/metal_ferrugem/').then(function (m) {
+          matMetal = { dif: m.dif, nor: m.nor || texNorFlat, arm: m.arm || texArmFosco };
+        }).catch(function () {});
 
-    carregaGLTF(gl, basePbr + 'modelos/barrel/barrel_03_1k.gltf', { normalizar: true, baseZero: true })
-      .then(function (m) { modelos.barrel = m; }).catch(function () {});
-    carregaGLTF(gl, basePbr + 'modelos/crate/wooden_crate_01_1k.gltf', { normalizar: true, baseZero: true })
-      .then(function (m) { modelos.crate = m; }).catch(function () {});
-    carregaGLTF(gl, basePbr + 'modelos/ammo_box/ammo_box_1k.gltf', { normalizar: true, baseZero: true })
-      .then(function (m) { modelos.ammo_box = m; }).catch(function () {});
-    carregaGLTF(gl, basePbr + 'modelos/rifle/bolt_action_rifle_7_62_1k.gltf', {
-      normalizar: true,
-      incluirNos: ['bolt_action_rifle_7_62', 'bolt_action_rifle_7_62_scope', 'bolt_action_rifle_7_62_wrap', 'bolt_action_rifle_7_62_bolt_a', 'bolt_action_rifle_7_62_trigger']
-    }).then(function (m) { modelos.rifle = m; }).catch(function () {});
+        carregaGLTF(gl, basePbr + 'modelos/barrel/barrel_03_1k.gltf', { normalizar: true, baseZero: true })
+          .then(function (m) { modelos.barrel = m; }).catch(function () {});
+        carregaGLTF(gl, basePbr + 'modelos/crate/wooden_crate_01_1k.gltf', { normalizar: true, baseZero: true })
+          .then(function (m) { modelos.crate = m; }).catch(function () {});
+        carregaGLTF(gl, basePbr + 'modelos/ammo_box/ammo_box_1k.gltf', { normalizar: true, baseZero: true })
+          .then(function (m) { modelos.ammo_box = m; }).catch(function () {});
+        carregaGLTF(gl, basePbr + 'modelos/rifle/bolt_action_rifle_7_62_1k.gltf', {
+          normalizar: true,
+          incluirNos: ['bolt_action_rifle_7_62', 'bolt_action_rifle_7_62_scope', 'bolt_action_rifle_7_62_wrap', 'bolt_action_rifle_7_62_bolt_a', 'bolt_action_rifle_7_62_trigger']
+        }).then(function (m) { modelos.rifle = m; }).catch(function () {});
+      };
+
+      if (mobile) setTimeout(carregaExtrasCombate, 3500);
+      else carregaExtrasCombate();
+    }
   }
 
   var inimigos = [];
   var destrutiveis = [];
   var particulas = [];
   var coletaveis = [];
+  var focosTaticos = [];
   var ultPx = 0, ultPz = 0;
   var rnd = semeado(20261213);
 
@@ -104,6 +114,7 @@ export function criaCombateIA(gl, ctx) {
     destrutiveis.length = 0;
     particulas.length = 0;
     coletaveis.length = 0;
+    focosTaticos.length = 0;
 
     var multHp = dificuldade === 'sobrevivente' ? 1.35 : dificuldade === 'dificil' ? 1.2 : dificuldade === 'facil' ? 0.75 : 1.0;
     var acampamentos = [
@@ -398,6 +409,42 @@ export function criaCombateIA(gl, ctx) {
       e.y = chao(e.x, e.z);
     }
 
+    for (var fIdx = focosTaticos.length - 1; fIdx >= 0; fIdx--) {
+      var ft = focosTaticos[fIdx];
+      ft.vida -= dt;
+      if (ft.vida <= 0) { focosTaticos.splice(fIdx, 1); continue; }
+      if (rnd() < dt * 8) {
+        criaParticulas(ft.x + (rnd() - 0.5) * 1.4, ft.y + 0.4, ft.z + (rnd() - 0.5) * 1.4, [1.0, 0.58, 0.14], 1, 2.8, 0.55);
+      }
+      for (var fi = 0; fi < inimigos.length; fi++) {
+        var iniF = inimigos[fi];
+        if (iniF.estado === 'derrotado') continue;
+        if (Math.hypot(iniF.x - ft.x, iniF.z - ft.z) <= ft.raio) {
+          iniF.hp -= 16 * dt;
+          iniF.flash = 0.14;
+          iniF.estado = 'combate';
+          if (iniF.hp <= 0) {
+            iniF.hp = 0;
+            iniF.estado = 'derrotado';
+            if (ctxAt.aoAbater) ctxAt.aoAbater(iniF);
+          }
+        }
+      }
+      for (var fd = 0; fd < destrutiveis.length; fd++) {
+        var dF = destrutiveis[fd];
+        if (dF.destruido) continue;
+        if (Math.hypot(dF.x - ft.x, dF.z - ft.z) <= ft.raio) {
+          dF.hp -= 20 * dt;
+          if (dF.hp <= 0) {
+            dF.destruido = true;
+            if (dF.explosivo) detonaBarril(dF, ctxAt);
+            else criaParticulas(dF.x, dF.y + 0.6, dF.z, [0.9, 0.45, 0.18], 14, 5.2, 0.8);
+            if (ctxAt.aoDestruir) ctxAt.aoDestruir(dF);
+          }
+        }
+      }
+    }
+
     for (var p = particulas.length - 1; p >= 0; p--) {
       var pt = particulas[p];
       pt.vida -= dt;
@@ -505,7 +552,15 @@ export function criaCombateIA(gl, ctx) {
       }
     }
 
-    // 4. Partículas e traçantes
+    // 4. Partículas e traçantes + focos de controle do fogo
+    for (var ff = 0; ff < focosTaticos.length; ff++) {
+      var foc = focosTaticos[ff];
+      if (Math.hypot(foc.x - ultPx, foc.z - ultPz) > 180) continue;
+      var pul = 0.85 + Math.sin(tNow * 2.8 + ff) * 0.22;
+      var escF = foc.raio * 0.42 * pul;
+      drawPrim(capsula, matSolido, [foc.x, foc.y + escF * 0.55, foc.z], mat4TRS(0, 0, 0, 0, ff + tNow * 0.7, 0, escF * 0.85, escF * 1.45, escF * 0.85), [1.0, 0.42, 0.08], 1.15);
+      drawPrim(esfera, matSolido, [foc.x, foc.y + escF * 0.45, foc.z], mat4TRS(0, 0, 0, 0, 0, 0, escF * 0.55, escF * 0.9, escF * 0.55), [1.0, 0.86, 0.25], 1.35);
+    }
     for (var p = 0; p < particulas.length; p++) {
       var prt = particulas[p];
       drawPrim(esfera, matSolido, [prt.x, prt.y, prt.z], mat4TRS(0, 0, 0, 0, 0, 0, prt.tam, prt.tam, prt.tam), prt.cor, prt.emissivo);
@@ -545,12 +600,51 @@ export function criaCombateIA(gl, ctx) {
     return { inimigosAtivos: iniAtivos, inimigosTotal: inimigos.length, antenasAtivas: antAtivas };
   }
 
+  function lancaTecnicaFogo(origem, dir, modo, callbacks) {
+    var dx = (dir && dir[0]) || 0;
+    var dz = (dir && dir[2]) || -1;
+    var ln = Math.hypot(dx, dz) || 1;
+    dx /= ln; dz /= ln;
+
+    if (modo === 'conter') {
+      var apagados = 0;
+      for (var i = focosTaticos.length - 1; i >= 0; i--) {
+        var f = focosTaticos[i];
+        var d = Math.hypot(f.x - origem[0], f.z - origem[2]);
+        if (d < 24) {
+          criaParticulas(f.x, f.y + 0.6, f.z, [0.55, 0.88, 1.0], 10, 4.2, 0.7);
+          focosTaticos.splice(i, 1);
+          apagados++;
+        }
+      }
+      [6, 11, 16, 20].forEach(function (distP) {
+        var px = origem[0] + dx * distP, pz = origem[2] + dz * distP;
+        criaParticulas(px, chao(px, pz) + 0.9, pz, [0.35, 0.82, 1.0], 8, 5.5, 0.65);
+      });
+      return { ok: true, modo: 'conter', apagados: apagados };
+    }
+
+    var criados = 0;
+    [6, 11, 16].forEach(function (distP) {
+      if (focosTaticos.length >= 18) focosTaticos.shift();
+      var fx = origem[0] + dx * distP;
+      var fz = origem[2] + dz * distP;
+      var fy = chao(fx, fz);
+      focosTaticos.push({ x: fx, y: fy, z: fz, vida: 14, vidaMax: 14, raio: 4.2 });
+      criaParticulas(fx, fy + 0.5, fz, [1.0, 0.58, 0.12], 10, 4.8, 0.75);
+      criados++;
+    });
+    return { ok: true, modo: 'chamas', criados: criados };
+  }
+
   return {
     inimigos: inimigos,
     destrutiveis: destrutiveis,
     coletaveis: coletaveis,
+    focosTaticos: focosTaticos,
     povoarSetor: povoarSetor,
     processaTiroJogador: processaTiroJogador,
+    lancaTecnicaFogo: lancaTecnicaFogo,
     atualiza: atualiza,
     desenha: desenha,
     empurra: empurra,

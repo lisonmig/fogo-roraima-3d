@@ -104,7 +104,10 @@ function mat4TRS(tx, ty, tz, rx, ry, rz, sx, sy, sz) {
   ]);
 }
 
-export function criaCorpoArmas3D(gl) {
+export function criaCorpoArmas3D(gl, opc) {
+  opc = opc || {};
+  var mobile = !!opc.mobile;
+  var ultraLeve = !!opc.ultraLeve;
   var prog = gl ? criaPrograma(gl, 'corpo_armas_pbr', { vs: PBR_VIEW_VS, fs: PBR_VIEW_FS }) : null;
   var capsula = gl ? criaCapsulaUV(gl, 14) : null;
   var caixa = gl ? criaCaixaUV(gl) : null;
@@ -115,50 +118,61 @@ export function criaCorpoArmas3D(gl) {
   var modelos = { rifle: null, escopeta: null, pistol: null, camera: null };
   var skinAtualId = 'selva';
 
+  function garanteSkin(id) {
+    if (!gl || !prog) return null;
+    var chave = SKINS_TATICAS.some(function (s) { return s.id === id; }) ? id : 'selva';
+    if (!skins[chave]) skins[chave] = geraSkinTaticaPBR(gl, chave);
+    return skins[chave];
+  }
+
   if (gl && prog) {
     gl.useProgram(prog.p);
     if (prog.u.uDif) gl.uniform1i(prog.u.uDif, UN_DIF);
     if (prog.u.uNor) gl.uniform1i(prog.u.uNor, UN_NOR);
     if (prog.u.uArm) gl.uniform1i(prog.u.uArm, UN_ARM);
 
-    SKINS_TATICAS.forEach(function (s) {
-      skins[s.id] = geraSkinTaticaPBR(gl, s.id);
-    });
+    garanteSkin('selva');
     var texMetalDif = criaTexturaSolida(gl, 76, 80, 84, 255);
     var texNorFlat = criaTexturaSolida(gl, 128, 128, 255, 255);
     var texMetalArm = criaTexturaSolida(gl, 240, 85, 210, 255);
     matMetal = { dif: texMetalDif, nor: texNorFlat, arm: texMetalArm };
     matCouro = { dif: criaTexturaSolida(gl, 82, 54, 34, 255), nor: texNorFlat, arm: criaTexturaSolida(gl, 240, 180, 10, 255) };
 
-    // Carrega texturas PBR CC0 e modelos 3D reais do Poly Haven em paralelo
-    var basePbr = new URL('./assets_pbr/', import.meta.url).href;
-    carregaMaterialPBR(gl, basePbr + 'texturas/couro/').then(function (m) {
-      matCouro = { dif: m.dif, nor: m.nor || texNorFlat, arm: m.arm || texMetalArm };
-    }).catch(function () {});
+    if (!ultraLeve) {
+      var basePbr = new URL('./assets_pbr/', import.meta.url).href;
+      carregaMaterialPBR(gl, basePbr + 'texturas/couro/').then(function (m) {
+        matCouro = { dif: m.dif, nor: m.nor || texNorFlat, arm: m.arm || texMetalArm };
+      }).catch(function () {});
 
-    carregaMaterialPBR(gl, basePbr + 'texturas/metal_ferrugem/').then(function (m) {
-      matMetal = { dif: m.dif, nor: m.nor || texNorFlat, arm: m.arm || texMetalArm };
-    }).catch(function () {});
+      carregaGLTF(gl, basePbr + 'modelos/rifle/bolt_action_rifle_7_62_1k.gltf', {
+        normalizar: true,
+        incluirNos: ['bolt_action_rifle_7_62', 'bolt_action_rifle_7_62_scope', 'bolt_action_rifle_7_62_wrap', 'bolt_action_rifle_7_62_bolt_a', 'bolt_action_rifle_7_62_trigger']
+      }).then(function (m) { modelos.rifle = m; }).catch(function () {});
 
-    carregaGLTF(gl, basePbr + 'modelos/rifle/bolt_action_rifle_7_62_1k.gltf', {
-      normalizar: true,
-      incluirNos: ['bolt_action_rifle_7_62', 'bolt_action_rifle_7_62_scope', 'bolt_action_rifle_7_62_wrap', 'bolt_action_rifle_7_62_bolt_a', 'bolt_action_rifle_7_62_trigger']
-    }).then(function (m) { modelos.rifle = m; }).catch(function () {});
+      var carregaSecundarios = function () {
+        carregaMaterialPBR(gl, basePbr + 'texturas/metal_ferrugem/').then(function (m) {
+          matMetal = { dif: m.dif, nor: m.nor || texNorFlat, arm: m.arm || texMetalArm };
+        }).catch(function () {});
 
-    carregaGLTF(gl, basePbr + 'modelos/rifle/bolt_action_rifle_7_62_1k.gltf', {
-      normalizar: true,
-      incluirNos: ['bolt_action_rifle_7_62', 'bolt_action_rifle_7_62_bolt_a', 'bolt_action_rifle_7_62_trigger']
-    }).then(function (m) { modelos.escopeta = m; }).catch(function () {});
+        carregaGLTF(gl, basePbr + 'modelos/rifle/bolt_action_rifle_7_62_1k.gltf', {
+          normalizar: true,
+          incluirNos: ['bolt_action_rifle_7_62', 'bolt_action_rifle_7_62_bolt_a', 'bolt_action_rifle_7_62_trigger']
+        }).then(function (m) { modelos.escopeta = m; }).catch(function () {});
 
-    carregaGLTF(gl, basePbr + 'modelos/pistol/service_pistol_1k.gltf', {
-      normalizar: true,
-      incluirNos: ['service_pistol_pistol_a', 'service_pistol_slide_a', 'service_pistol_hammer_a', 'service_pistol_trigger_a']
-    }).then(function (m) { modelos.pistol = m; }).catch(function () {});
+        carregaGLTF(gl, basePbr + 'modelos/pistol/service_pistol_1k.gltf', {
+          normalizar: true,
+          incluirNos: ['service_pistol_pistol_a', 'service_pistol_slide_a', 'service_pistol_hammer_a', 'service_pistol_trigger_a']
+        }).then(function (m) { modelos.pistol = m; }).catch(function () {});
 
-    carregaGLTF(gl, basePbr + 'modelos/camera/Camera_01_1k.gltf', {
-      normalizar: true,
-      excluirNos: ['Camera_01_strap']
-    }).then(function (m) { modelos.camera = m; }).catch(function () {});
+        carregaGLTF(gl, basePbr + 'modelos/camera/Camera_01_1k.gltf', {
+          normalizar: true,
+          excluirNos: ['Camera_01_strap']
+        }).then(function (m) { modelos.camera = m; }).catch(function () {});
+      };
+
+      if (mobile) setTimeout(carregaSecundarios, 2500);
+      else carregaSecundarios();
+    }
   }
 
   var inventarioArmas = ARMAS_DEF.map(function (a) {
@@ -171,12 +185,26 @@ export function criaCorpoArmas3D(gl) {
   var adsSuave = 0;
   var flashTiro = 0;
   var cadenciaTimer = 0;
+  var animItem = { ativo: false, tipo: null, tempo: 0, duracao: 1.35 };
+
+  function iniciaAnimacaoItem(tipo) {
+    animItem = { ativo: true, tipo: tipo || 'agua_pura', tempo: 0, duracao: 1.35 };
+  }
+
+  function estadoAnimacaoItem() {
+    return {
+      ativo: animItem.ativo,
+      tipo: animItem.tipo,
+      progresso: animItem.ativo ? Math.min(1, animItem.tempo / animItem.duracao) : 0
+    };
+  }
 
   function armaAtual() { return inventarioArmas[slotAtual]; }
 
   function defineSkin(id) {
     if (SKINS_TATICAS.some(function (s) { return s.id === id; })) {
       skinAtualId = id;
+      garanteSkin(id);
       return true;
     }
     return false;
@@ -237,8 +265,13 @@ export function criaCorpoArmas3D(gl) {
       }
     }
 
-    var alvoAds = jogadorSt && jogadorSt.mirando && recargaTempo <= 0 ? 1 : 0;
+    var alvoAds = jogadorSt && jogadorSt.mirando && recargaTempo <= 0 && !animItem.ativo ? 1 : 0;
     adsSuave += (alvoAds - adsSuave) * Math.min(1, dt * 12);
+
+    if (animItem.ativo) {
+      animItem.tempo += dt;
+      if (animItem.tempo >= animItem.duracao) animItem.ativo = false;
+    }
   }
 
   function ligaMat(m) {
@@ -299,7 +332,7 @@ export function criaCorpoArmas3D(gl) {
     var vel = Math.hypot(jogadorSt.vx || 0, jogadorSt.vz || 0);
     var passo = jogadorSt.passoFase || 0;
     var resp = Math.sin(jogadorSt.respiracaoFase || 0) * 0.008;
-    var skinM = skins[skinAtualId] || skins.selva;
+    var skinM = garanteSkin(skinAtualId);
 
     // 1. Corpo completo visível (tronco, pernas e botas de couro ao olhar para baixo)
     var olhaBaixo = Math.max(0, -jogadorSt.pitch - 0.12);
@@ -321,11 +354,13 @@ export function criaCorpoArmas3D(gl) {
     var swX = Math.cos(passo * 0.5) * (vel > 0.4 ? 0.012 : 0.002) * (1 - adsSuave * 0.85);
     var swY = Math.abs(Math.sin(passo * 0.5)) * (vel > 0.4 ? 0.011 : 0.002) * (1 - adsSuave * 0.85);
     var recDrop = recargaTempo > 0 ? Math.sin((recargaTempo / 1.3) * Math.PI) * 0.16 : 0;
+    var itemP = animItem.ativo ? Math.min(1, animItem.tempo / animItem.duracao) : 0;
+    var itemArco = animItem.ativo ? Math.sin(itemP * Math.PI) : 0;
     var nadoOsc = jogadorSt.nadando ? Math.sin(performance.now() * 0.007) * 0.12 : 0;
 
     var adsY = a.tipo === 'bio' ? -0.075 : a.tipo === 'camera' ? -0.09 : -0.082;
     var baseX = (0.19 * (1 - adsSuave)) + swX;
-    var baseY = (-0.15 * (1 - adsSuave)) + (adsY * adsSuave) + resp - swY - recDrop + (jogadorSt.nadando ? -0.10 + nadoOsc : 0);
+    var baseY = (-0.15 * (1 - adsSuave)) + (adsY * adsSuave) + resp - swY - recDrop - itemArco * 0.34 + (jogadorSt.nadando ? -0.10 + nadoOsc : 0);
     var baseZ = -0.43 + recuo * 0.06 + adsSuave * (a.tipo === 'rifle' ? 0.10 : 0.08);
 
     var rootArma = mat4TRS(baseX, baseY, baseZ, recuo * 0.12 - recDrop * 1.6, 0, nadoOsc * 0.6, 1, 1, 1);
@@ -370,6 +405,46 @@ export function criaCorpoArmas3D(gl) {
           ligaMat(matMetal);
           desenhaMalha(capsula, mat4Mul(rootArma, mat4TRS(0, 0.02, -0.16, Math.PI * 0.5, 0, 0, 0.055, 0.44, 0.065)), a.cor, molhado, lama * 0.3, 0, lant, [2, 1]);
         }
+      }
+    }
+
+    // Animação 3D de uso de item (Cantil, Kit Médico, Erva / Tônico)
+    if (animItem.ativo) {
+      var gole = animItem.tipo === 'agua_pura' ? Math.sin(itemP * Math.PI * 3) * 0.08 : 0;
+      var rootItem = mat4TRS(
+        -0.08 * (1 - itemArco) + 0.04 * itemArco,
+        -0.26 + itemArco * 0.22 + gole * 0.2,
+        -0.44 + itemArco * 0.14,
+        itemArco * 0.95 + gole,
+        -0.25 * itemArco,
+        0.35 * itemArco,
+        1, 1, 1
+      );
+      // Braço e mão enluvada trazendo o item até a visão
+      ligaMat(skinM);
+      desenhaMalha(capsula, mat4Mul(rootItem, mat4TRS(0.05, -0.14, 0.14, 0.95, -0.08, 0, 0.045, 0.34, 0.045)), [1, 1, 1], molhado, lama * 0.7, 0, lant, [1.5, 2.2]);
+      ligaMat(matCouro);
+      desenhaMalha(capsula, mat4Mul(rootItem, mat4TRS(0.0, -0.01, 0.01, 0.3, 0, 0, 0.042, 0.075, 0.046)), [0.14, 0.14, 0.16], molhado, lama * 0.4, 0, lant, [1, 1]);
+
+      if (animItem.tipo === 'agua_pura') {
+        // Cantil tático verde-oliva com faixa de couro e tampa prateada
+        ligaMat(matMetal);
+        desenhaMalha(capsula, mat4Mul(rootItem, mat4TRS(0, 0.03, 0, 0, 0, 0, 0.095, 0.14, 0.068)), [0.18, 0.44, 0.24], molhado, 0, 0.05, lant, [1, 1]);
+        desenhaMalha(capsula, mat4Mul(rootItem, mat4TRS(0, 0.115, 0, 0, 0, 0, 0.036, 0.045, 0.036)), [0.75, 0.78, 0.80], molhado, 0, 0.08, lant, [1, 1]);
+        ligaMat(matCouro);
+        desenhaMalha(caixa, mat4Mul(rootItem, mat4TRS(0, 0.025, 0, 0, 0, 0, 0.104, 0.028, 0.076)), [0.36, 0.24, 0.14], molhado, 0, 0, lant, [1, 1]);
+      } else if (animItem.tipo === 'kit_medico') {
+        // Kit Médico branco com cruz verde-esmeralda
+        ligaMat(matMetal);
+        desenhaMalha(caixa, mat4Mul(rootItem, mat4TRS(0, 0.03, 0, 0, 0, 0, 0.14, 0.10, 0.055)), [0.92, 0.94, 0.92], molhado, 0, 0.06, lant, [1, 1]);
+        desenhaMalha(caixa, mat4Mul(rootItem, mat4TRS(0, 0.03, -0.029, 0, 0, 0, 0.065, 0.022, 0.01)), [0.15, 0.82, 0.38], 0, 0, 0.25, lant, [1, 1]);
+        desenhaMalha(caixa, mat4Mul(rootItem, mat4TRS(0, 0.03, -0.029, 0, 0, 0, 0.022, 0.065, 0.01)), [0.15, 0.82, 0.38], 0, 0, 0.25, lant, [1, 1]);
+      } else {
+        // Erva medicinal / Tônico amazônico em frasco verde-dourado
+        ligaMat(skinM);
+        desenhaMalha(capsula, mat4Mul(rootItem, mat4TRS(0, 0.035, 0, 0.2, 0, 0, 0.055, 0.12, 0.055)), [0.25, 0.85, 0.36], 0, 0, 0.3, lant, [1, 1]);
+        ligaMat(matMetal);
+        desenhaMalha(capsula, mat4Mul(rootItem, mat4TRS(0, 0.105, 0, 0, 0, 0, 0.032, 0.035, 0.032)), [0.92, 0.78, 0.28], 0, 0, 0.15, lant, [1, 1]);
       }
     }
 
@@ -434,6 +509,8 @@ export function criaCorpoArmas3D(gl) {
     recarrega: recarrega,
     tentaDisparar: tentaDisparar,
     adicionaMunicao: adicionaMunicao,
+    iniciaAnimacaoItem: iniciaAnimacaoItem,
+    estadoAnimacaoItem: estadoAnimacaoItem,
     atualiza: atualiza,
     desenhaTransp: function (R) { desenhaViewModel(R, R._jogadorEstado); },
     serializa: serializa,
