@@ -1,0 +1,30 @@
+[
+  {
+    "id": "1013587",
+    "mun": "Cantá",
+    "lat": 1.94673,
+    "lon": -60.37636,
+    "ha": 1226.4,
+    "fracoes": {
+      "mata": 0.857,
+      "lavrado": 0.143,
+      "vereda": 0.0,
+      "agua": 0.0,
+      "sem_dado": 0.0
+    }
+  },
+  {
+    "id": "996639",
+    "mun": "Amajari",
+    "lat": 3.54062,
+    "lon": -61.0748,
+    "ha": 1178.8,
+    "fracoes": {
+      "mata": 0.153,
+      "lavrado": 0.763,
+      "vereda": 0.066,
+      "agua": 0.018,
+      "sem_dado": 0.0
+    }
+  }
+]

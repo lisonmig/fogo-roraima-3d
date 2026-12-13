@@ -1,0 +1,93 @@
+{
+ "id": "single_root",
+ "fonte": "Poly Haven (polyhaven.com/a/single_root)",
+ "licenca": "CC0",
+ "materiais": {
+  "single_root": {
+   "diff": "textures/single_root_diff_1k.jpg",
+   "nor": "textures/single_root_nor_gl_1k.jpg",
+   "alfa": "OPAQUE",
+   "corte": 0.5
+  }
+ },
+ "lods": [
+  {
+   "nVert": 32202,
+   "nIdx": 183081,
+   "variantes": [
+    {
+     "nome": "single_root",
+     "faixas": [
+      {
+       "material": "single_root",
+       "ini": 0,
+       "n": 183081
+      }
+     ],
+     "min": [
+      -0.22770962119102478,
+      -0.08137246966362,
+      0.2529293894767761
+     ],
+     "max": [
+      0.32745280861854553,
+      0.09654310345649719,
+      2.0888829231262207
+     ]
+    }
+   ]
+  },
+  {
+   "nVert": 9316,
+   "nIdx": 45765,
+   "variantes": [
+    {
+     "nome": "single_root",
+     "faixas": [
+      {
+       "material": "single_root",
+       "ini": 0,
+       "n": 45765
+      }
+     ],
+     "min": [
+      -0.22770962119102478,
+      -0.08153847604990005,
+      0.2529293894767761
+     ],
+     "max": [
+      0.32745280861854553,
+      0.09671922773122787,
+      2.0888829231262207
+     ]
+    }
+   ]
+  },
+  {
+   "nVert": 3824,
+   "nIdx": 12813,
+   "variantes": [
+    {
+     "nome": "single_root",
+     "faixas": [
+      {
+       "material": "single_root",
+       "ini": 0,
+       "n": 12813
+      }
+     ],
+     "min": [
+      -0.22770962119102478,
+      -0.08083726465702057,
+      0.2529293894767761
+     ],
+     "max": [
+      0.32745280861854553,
+      0.09595376998186111,
+      2.0888829231262207
+     ]
+    }
+   ]
+  }
+ ]
+}

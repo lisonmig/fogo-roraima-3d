@@ -1,0 +1,18 @@
+{
+  "id": "tepequem",
+  "municipio": "Amajari / Serra do Tepequem (1o voo - destino)",
+  "lat": 3.771,
+  "lon": -61.716,
+  "lado_m": 1600.0,
+  "resolucao_m": 2.0,
+  "encontrado": true,
+  "cena_id": "CBERS4A_WPM_PCA_RGB321_20231014_229_108",
+  "data_cena": "2023-10-14",
+  "cobertura_valida_pct": 100.0,
+  "nuvem_brilhante_aprox_pct": 14.2,
+  "fonte": "INPE / Brazil Data Cube — colecao CB4A-WPM-PCA-FUSED-1 (CBERS-4A WPM 2 m, dados abertos)",
+  "arquivos": {
+    "recorte_2m": "cbers_2m.png",
+    "comparacao": "comparacao_2m_tepequem.png"
+  }
+}

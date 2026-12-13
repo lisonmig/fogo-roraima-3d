@@ -1,0 +1,787 @@
+{
+ "id": "caimbe",
+ "fonte": "Gerado por código (ferramentas/gera_caimbe.py) a partir da botânica de Curatella americana — ILUSTRAÇÃO",
+ "licenca": "CC0 (casca: Poly Haven bark_brown_02, CC0)",
+ "materiais": {
+  "caimbe_casca": {
+   "diff": "textures/casca.jpg",
+   "alfa": "OPAQUE",
+   "corte": 0.5
+  },
+  "caimbe_folhas": {
+   "diff": "textures/folhas.png",
+   "alfa": "MASK",
+   "corte": 0.5
+  }
+ },
+ "lods": [
+  {
+   "nVert": 67441,
+   "nIdx": 217818,
+   "variantes": [
+    {
+     "nome": "caimbe_a",
+     "faixas": [
+      {
+       "material": "caimbe_casca",
+       "ini": 0,
+       "n": 13116
+      },
+      {
+       "material": "caimbe_folhas",
+       "ini": 13116,
+       "n": 7176
+      }
+     ],
+     "min": [
+      -3.5845,
+      -0.0442,
+      -4.2465
+     ],
+     "max": [
+      3.6469,
+      5.8994,
+      3.242
+     ]
+    },
+    {
+     "nome": "caimbe_b",
+     "faixas": [
+      {
+       "material": "caimbe_casca",
+       "ini": 20292,
+       "n": 15084
+      },
+      {
+       "material": "caimbe_folhas",
+       "ini": 35376,
+       "n": 7176
+      }
+     ],
+     "min": [
+      -2.7503,
+      -0.0439,
+      -3.4356
+     ],
+     "max": [
+      3.5483,
+      5.1161,
+      2.8462
+     ]
+    },
+    {
+     "nome": "caimbe_c",
+     "faixas": [
+      {
+       "material": "caimbe_casca",
+       "ini": 42552,
+       "n": 16344
+      },
+      {
+       "material": "caimbe_folhas",
+       "ini": 58896,
+       "n": 7176
+      }
+     ],
+     "min": [
+      -3.1734,
+      -0.0439,
+      -2.6291
+     ],
+     "max": [
+      3.8087,
+      5.2688,
+      4.2153
+     ]
+    },
+    {
+     "nome": "caimbe_d",
+     "faixas": [
+      {
+       "material": "caimbe_casca",
+       "ini": 66072,
+       "n": 16503
+      },
+      {
+       "material": "caimbe_folhas",
+       "ini": 82575,
+       "n": 7176
+      }
+     ],
+     "min": [
+      -3.5166,
+      -0.0435,
+      -2.9377
+     ],
+     "max": [
+      3.6954,
+      5.7951,
+      4.5949
+     ]
+    },
+    {
+     "nome": "caimbe_e",
+     "faixas": [
+      {
+       "material": "caimbe_casca",
+       "ini": 89751,
+       "n": 14994
+      },
+      {
+       "material": "caimbe_folhas",
+       "ini": 104745,
+       "n": 7176
+      }
+     ],
+     "min": [
+      -1.7249,
+      -0.0383,
+      -1.7333
+     ],
+     "max": [
+      2.1233,
+      3.2808,
+      2.0656
+     ]
+    },
+    {
+     "nome": "caimbe_f",
+     "faixas": [
+      {
+       "material": "caimbe_casca",
+       "ini": 111921,
+       "n": 14826
+      },
+      {
+       "material": "caimbe_folhas",
+       "ini": 126747,
+       "n": 7176
+      }
+     ],
+     "min": [
+      -2.1897,
+      -0.0434,
+      -3.2778
+     ],
+     "max": [
+      5.1575,
+      5.939,
+      4.2708
+     ]
+    },
+    {
+     "nome": "caimbe_g",
+     "faixas": [
+      {
+       "material": "caimbe_casca",
+       "ini": 133923,
+       "n": 14523
+      },
+      {
+       "material": "caimbe_folhas",
+       "ini": 148446,
+       "n": 7176
+      }
+     ],
+     "min": [
+      -3.2015,
+      -0.0398,
+      -2.8695
+     ],
+     "max": [
+      2.2358,
+      3.7899,
+      2.9013
+     ]
+    },
+    {
+     "nome": "caimbe_h",
+     "faixas": [
+      {
+       "material": "caimbe_casca",
+       "ini": 155622,
+       "n": 12888
+      },
+      {
+       "material": "caimbe_folhas",
+       "ini": 168510,
+       "n": 7176
+      }
+     ],
+     "min": [
+      -3.7314,
+      -0.0446,
+      -3.9231
+     ],
+     "max": [
+      4.5965,
+      6.5978,
+      4.4357
+     ]
+    },
+    {
+     "nome": "caimbe_i",
+     "faixas": [
+      {
+       "material": "caimbe_casca",
+       "ini": 175686,
+       "n": 16467
+      },
+      {
+       "material": "caimbe_folhas",
+       "ini": 192153,
+       "n": 7176
+      }
+     ],
+     "min": [
+      -2.506,
+      -0.0406,
+      -2.761
+     ],
+     "max": [
+      2.685,
+      4.0031,
+      2.3796
+     ]
+    },
+    {
+     "nome": "caimbe_j",
+     "faixas": [
+      {
+       "material": "caimbe_casca",
+       "ini": 199329,
+       "n": 14181
+      },
+      {
+       "material": "caimbe_folhas",
+       "ini": 213510,
+       "n": 4308
+      }
+     ],
+     "min": [
+      -4.0005,
+      -0.0466,
+      -4.3694
+     ],
+     "max": [
+      3.8049,
+      5.8839,
+      3.421
+     ]
+    }
+   ]
+  },
+  {
+   "nVert": 39154,
+   "nIdx": 116676,
+   "variantes": [
+    {
+     "nome": "caimbe_a",
+     "faixas": [
+      {
+       "material": "caimbe_casca",
+       "ini": 0,
+       "n": 5964
+      },
+      {
+       "material": "caimbe_folhas",
+       "ini": 5964,
+       "n": 4692
+      }
+     ],
+     "min": [
+      -3.6032,
+      -0.0432,
+      -3.8817
+     ],
+     "max": [
+      3.819,
+      5.9003,
+      3.1594
+     ]
+    },
+    {
+     "nome": "caimbe_b",
+     "faixas": [
+      {
+       "material": "caimbe_casca",
+       "ini": 10656,
+       "n": 6720
+      },
+      {
+       "material": "caimbe_folhas",
+       "ini": 17376,
+       "n": 4692
+      }
+     ],
+     "min": [
+      -2.9671,
+      -0.041,
+      -3.688
+     ],
+     "max": [
+      3.167,
+      5.119,
+      2.825
+     ]
+    },
+    {
+     "nome": "caimbe_c",
+     "faixas": [
+      {
+       "material": "caimbe_casca",
+       "ini": 22068,
+       "n": 8352
+      },
+      {
+       "material": "caimbe_folhas",
+       "ini": 30420,
+       "n": 4692
+      }
+     ],
+     "min": [
+      -2.7442,
+      -0.042,
+      -2.7813
+     ],
+     "max": [
+      3.7046,
+      5.2707,
+      4.323
+     ]
+    },
+    {
+     "nome": "caimbe_d",
+     "faixas": [
+      {
+       "material": "caimbe_casca",
+       "ini": 35112,
+       "n": 8568
+      },
+      {
+       "material": "caimbe_folhas",
+       "ini": 43680,
+       "n": 4692
+      }
+     ],
+     "min": [
+      -3.5834,
+      -0.0438,
+      -3.1284
+     ],
+     "max": [
+      3.9531,
+      5.7948,
+      4.3317
+     ]
+    },
+    {
+     "nome": "caimbe_e",
+     "faixas": [
+      {
+       "material": "caimbe_casca",
+       "ini": 48372,
+       "n": 5940
+      },
+      {
+       "material": "caimbe_folhas",
+       "ini": 54312,
+       "n": 4692
+      }
+     ],
+     "min": [
+      -1.9364,
+      -0.0377,
+      -2.2244
+     ],
+     "max": [
+      2.2092,
+      3.2814,
+      2.1514
+     ]
+    },
+    {
+     "nome": "caimbe_f",
+     "faixas": [
+      {
+       "material": "caimbe_casca",
+       "ini": 59004,
+       "n": 6984
+      },
+      {
+       "material": "caimbe_folhas",
+       "ini": 65988,
+       "n": 4692
+      }
+     ],
+     "min": [
+      -2.069,
+      -0.0434,
+      -3.1539
+     ],
+     "max": [
+      5.2192,
+      5.939,
+      3.7802
+     ]
+    },
+    {
+     "nome": "caimbe_g",
+     "faixas": [
+      {
+       "material": "caimbe_casca",
+       "ini": 70680,
+       "n": 6864
+      },
+      {
+       "material": "caimbe_folhas",
+       "ini": 77544,
+       "n": 4692
+      }
+     ],
+     "min": [
+      -3.1047,
+      -0.0383,
+      -2.7681
+     ],
+     "max": [
+      2.3618,
+      3.7914,
+      3.1525
+     ]
+    },
+    {
+     "nome": "caimbe_h",
+     "faixas": [
+      {
+       "material": "caimbe_casca",
+       "ini": 82236,
+       "n": 6672
+      },
+      {
+       "material": "caimbe_folhas",
+       "ini": 88908,
+       "n": 4692
+      }
+     ],
+     "min": [
+      -4.0573,
+      -0.0449,
+      -3.6927
+     ],
+     "max": [
+      4.8486,
+      6.5975,
+      4.6746
+     ]
+    },
+    {
+     "nome": "caimbe_i",
+     "faixas": [
+      {
+       "material": "caimbe_casca",
+       "ini": 93600,
+       "n": 8520
+      },
+      {
+       "material": "caimbe_folhas",
+       "ini": 102120,
+       "n": 4692
+      }
+     ],
+     "min": [
+      -2.5883,
+      -0.0406,
+      -3.0618
+     ],
+     "max": [
+      2.7031,
+      4.0031,
+      2.0199
+     ]
+    },
+    {
+     "nome": "caimbe_j",
+     "faixas": [
+      {
+       "material": "caimbe_casca",
+       "ini": 106812,
+       "n": 7044
+      },
+      {
+       "material": "caimbe_folhas",
+       "ini": 113856,
+       "n": 2820
+      }
+     ],
+     "min": [
+      -4.1025,
+      -0.0451,
+      -4.4279
+     ],
+     "max": [
+      3.6375,
+      5.8854,
+      2.8141
+     ]
+    }
+   ]
+  },
+  {
+   "nVert": 11416,
+   "nIdx": 29922,
+   "variantes": [
+    {
+     "nome": "caimbe_a",
+     "faixas": [
+      {
+       "material": "caimbe_casca",
+       "ini": 0,
+       "n": 1560
+      },
+      {
+       "material": "caimbe_folhas",
+       "ini": 1560,
+       "n": 1032
+      }
+     ],
+     "min": [
+      -3.9075,
+      -0.0416,
+      -3.9116
+     ],
+     "max": [
+      3.3358,
+      5.9019,
+      3.036
+     ]
+    },
+    {
+     "nome": "caimbe_b",
+     "faixas": [
+      {
+       "material": "caimbe_casca",
+       "ini": 2592,
+       "n": 1614
+      },
+      {
+       "material": "caimbe_folhas",
+       "ini": 4206,
+       "n": 1032
+      }
+     ],
+     "min": [
+      -3.2076,
+      -0.0397,
+      -2.7615
+     ],
+     "max": [
+      3.3982,
+      5.1203,
+      2.5751
+     ]
+    },
+    {
+     "nome": "caimbe_c",
+     "faixas": [
+      {
+       "material": "caimbe_casca",
+       "ini": 5238,
+       "n": 2370
+      },
+      {
+       "material": "caimbe_folhas",
+       "ini": 7608,
+       "n": 1032
+      }
+     ],
+     "min": [
+      -2.9733,
+      -0.0389,
+      -2.054
+     ],
+     "max": [
+      3.6631,
+      5.2738,
+      3.5391
+     ]
+    },
+    {
+     "nome": "caimbe_d",
+     "faixas": [
+      {
+       "material": "caimbe_casca",
+       "ini": 8640,
+       "n": 2532
+      },
+      {
+       "material": "caimbe_folhas",
+       "ini": 11172,
+       "n": 1032
+      }
+     ],
+     "min": [
+      -3.1091,
+      -0.0401,
+      -2.7113
+     ],
+     "max": [
+      4.2961,
+      5.7985,
+      3.6694
+     ]
+    },
+    {
+     "nome": "caimbe_e",
+     "faixas": [
+      {
+       "material": "caimbe_casca",
+       "ini": 12204,
+       "n": 1230
+      },
+      {
+       "material": "caimbe_folhas",
+       "ini": 13434,
+       "n": 1032
+      }
+     ],
+     "min": [
+      -1.6577,
+      -0.0339,
+      -1.9968
+     ],
+     "max": [
+      2.0747,
+      3.2852,
+      1.8691
+     ]
+    },
+    {
+     "nome": "caimbe_f",
+     "faixas": [
+      {
+       "material": "caimbe_casca",
+       "ini": 14466,
+       "n": 1938
+      },
+      {
+       "material": "caimbe_folhas",
+       "ini": 16404,
+       "n": 1032
+      }
+     ],
+     "min": [
+      -2.3553,
+      -0.0426,
+      -3.0894
+     ],
+     "max": [
+      4.9175,
+      5.9398,
+      3.6567
+     ]
+    },
+    {
+     "nome": "caimbe_g",
+     "faixas": [
+      {
+       "material": "caimbe_casca",
+       "ini": 17436,
+       "n": 1716
+      },
+      {
+       "material": "caimbe_folhas",
+       "ini": 19152,
+       "n": 1032
+      }
+     ],
+     "min": [
+      -2.981,
+      -0.0363,
+      -2.5527
+     ],
+     "max": [
+      2.4279,
+      3.7934,
+      2.4046
+     ]
+    },
+    {
+     "nome": "caimbe_h",
+     "faixas": [
+      {
+       "material": "caimbe_casca",
+       "ini": 20184,
+       "n": 1890
+      },
+      {
+       "material": "caimbe_folhas",
+       "ini": 22074,
+       "n": 1032
+      }
+     ],
+     "min": [
+      -3.7281,
+      -0.0435,
+      -3.7515
+     ],
+     "max": [
+      4.4582,
+      6.5989,
+      3.954
+     ]
+    },
+    {
+     "nome": "caimbe_i",
+     "faixas": [
+      {
+       "material": "caimbe_casca",
+       "ini": 23106,
+       "n": 3066
+      },
+      {
+       "material": "caimbe_folhas",
+       "ini": 26172,
+       "n": 1032
+      }
+     ],
+     "min": [
+      -2.041,
+      -0.0383,
+      -2.9491
+     ],
+     "max": [
+      2.2298,
+      4.0054,
+      1.9645
+     ]
+    },
+    {
+     "nome": "caimbe_j",
+     "faixas": [
+      {
+       "material": "caimbe_casca",
+       "ini": 27204,
+       "n": 2100
+      },
+      {
+       "material": "caimbe_folhas",
+       "ini": 29304,
+       "n": 618
+      }
+     ],
+     "min": [
+      -4.0368,
+      -0.042,
+      -4.1713
+     ],
+     "max": [
+      3.9738,
+      5.8885,
+      2.9
+     ]
+    }
+   ]
+  }
+ ]
+}

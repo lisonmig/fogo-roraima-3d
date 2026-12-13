@@ -1,0 +1,88 @@
+{
+  "id": "1001120",
+  "municipio": "São João Da Baliza",
+  "lat": 0.68987,
+  "lon": -59.877369,
+  "cena_seca": {
+    "data": "2026-03-22",
+    "itens": [
+      "S2A_20NRF_20260322_1_L2A"
+    ]
+  },
+  "cena_umida": {
+    "data": "2026-08-29"
+  },
+  "legenda": {
+    "0": "mata",
+    "1": "lavrado",
+    "2": "vereda",
+    "3": "agua",
+    "4": "sem_dado",
+    "5": "roca_pasto",
+    "6": "solo_exposto",
+    "7": "capoeira_borda"
+  },
+  "fracoes_v1_atual": {
+    "mata": 0.6805,
+    "lavrado": 0.1895,
+    "vereda": 0.1299,
+    "agua": 0.0,
+    "sem_dado": 0.0001
+  },
+  "fracoes_v2_novo": {
+    "mata": 0.6185,
+    "lavrado": 0.0,
+    "vereda": 0.0372,
+    "agua": 0.0,
+    "sem_dado": 0.0,
+    "roca_pasto": 0.2302,
+    "solo_exposto": 0.0048,
+    "capoeira_borda": 0.1093
+  },
+  "diagnostico": {
+    "fracoes_v2": {
+      "mata": 0.6185,
+      "lavrado": 0.0,
+      "vereda": 0.0372,
+      "agua": 0.0,
+      "sem_dado": 0.0,
+      "roca_pasto": 0.2302,
+      "solo_exposto": 0.0048,
+      "capoeira_borda": 0.1093
+    },
+    "zona_florestal_pct": 100.0,
+    "usou_cena_umida": true,
+    "calibracao_local": {
+      "brilho_p90_aberto": 0.0901,
+      "bsi_p85_aberto": 0.2154
+    },
+    "indices_validos": {
+      "ndvi": {
+        "p10": 0.4762,
+        "p50": 0.848,
+        "p90": 0.8835
+      },
+      "ndmi": {
+        "p10": -0.1162,
+        "p50": 0.2861,
+        "p90": 0.3572
+      },
+      "bsi": {
+        "p10": -0.3294,
+        "p50": -0.2598,
+        "p90": 0.1457
+      },
+      "brilho": {
+        "p10": 0.0254,
+        "p50": 0.031,
+        "p90": 0.0726
+      },
+      "q_swir": {
+        "p10": 0.3885,
+        "p50": 0.4133,
+        "p90": 0.5893
+      }
+    }
+  },
+  "aviso": "ESTIMATIVA baseada em dados medidos Sentinel-2 L2A (Copernicus/AWS) + altura de dossel Meta/WRI (CC BY 4.0) + drenagem. Nao substitui levantamento de campo."
+}

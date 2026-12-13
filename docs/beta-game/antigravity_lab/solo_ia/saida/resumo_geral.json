@@ -1,0 +1,355 @@
+[
+  {
+    "id": "1001120",
+    "municipio": "São João Da Baliza",
+    "lat": 0.68987,
+    "lon": -59.877369,
+    "cena_seca": {
+      "data": "2026-03-22",
+      "itens": [
+        "S2A_20NRF_20260322_1_L2A"
+      ]
+    },
+    "cena_umida": {
+      "data": "2026-08-29"
+    },
+    "legenda": {
+      "0": "mata",
+      "1": "lavrado",
+      "2": "vereda",
+      "3": "agua",
+      "4": "sem_dado",
+      "5": "roca_pasto",
+      "6": "solo_exposto",
+      "7": "capoeira_borda"
+    },
+    "fracoes_v1_atual": {
+      "mata": 0.6805,
+      "lavrado": 0.1895,
+      "vereda": 0.1299,
+      "agua": 0.0,
+      "sem_dado": 0.0001
+    },
+    "fracoes_v2_novo": {
+      "mata": 0.6185,
+      "lavrado": 0.0,
+      "vereda": 0.0372,
+      "agua": 0.0,
+      "sem_dado": 0.0,
+      "roca_pasto": 0.2302,
+      "solo_exposto": 0.0048,
+      "capoeira_borda": 0.1093
+    },
+    "diagnostico": {
+      "fracoes_v2": {
+        "mata": 0.6185,
+        "lavrado": 0.0,
+        "vereda": 0.0372,
+        "agua": 0.0,
+        "sem_dado": 0.0,
+        "roca_pasto": 0.2302,
+        "solo_exposto": 0.0048,
+        "capoeira_borda": 0.1093
+      },
+      "zona_florestal_pct": 100.0,
+      "usou_cena_umida": true,
+      "calibracao_local": {
+        "brilho_p90_aberto": 0.0901,
+        "bsi_p85_aberto": 0.2154
+      },
+      "indices_validos": {
+        "ndvi": {
+          "p10": 0.4762,
+          "p50": 0.848,
+          "p90": 0.8835
+        },
+        "ndmi": {
+          "p10": -0.1162,
+          "p50": 0.2861,
+          "p90": 0.3572
+        },
+        "bsi": {
+          "p10": -0.3294,
+          "p50": -0.2598,
+          "p90": 0.1457
+        },
+        "brilho": {
+          "p10": 0.0254,
+          "p50": 0.031,
+          "p90": 0.0726
+        },
+        "q_swir": {
+          "p10": 0.3885,
+          "p50": 0.4133,
+          "p90": 0.5893
+        }
+      }
+    },
+    "aviso": "ESTIMATIVA baseada em dados medidos Sentinel-2 L2A (Copernicus/AWS) + altura de dossel Meta/WRI (CC BY 4.0) + drenagem. Nao substitui levantamento de campo."
+  },
+  {
+    "id": "1013596",
+    "municipio": "Caracaraí",
+    "lat": 1.91007,
+    "lon": -61.359077,
+    "cena_seca": {
+      "data": "2026-02-28",
+      "itens": [
+        "S2C_20NPH_20260228_0_L2A"
+      ]
+    },
+    "cena_umida": {
+      "data": "2026-09-11"
+    },
+    "legenda": {
+      "0": "mata",
+      "1": "lavrado",
+      "2": "vereda",
+      "3": "agua",
+      "4": "sem_dado",
+      "5": "roca_pasto",
+      "6": "solo_exposto",
+      "7": "capoeira_borda"
+    },
+    "fracoes_v1_atual": {
+      "mata": 0.516,
+      "lavrado": 0.2536,
+      "vereda": 0.2304,
+      "agua": 0.0,
+      "sem_dado": 0.0
+    },
+    "fracoes_v2_novo": {
+      "mata": 0.5431,
+      "lavrado": 0.0,
+      "vereda": 0.0432,
+      "agua": 0.0,
+      "sem_dado": 0.0,
+      "roca_pasto": 0.1331,
+      "solo_exposto": 0.0125,
+      "capoeira_borda": 0.2682
+    },
+    "diagnostico": {
+      "fracoes_v2": {
+        "mata": 0.5431,
+        "lavrado": 0.0,
+        "vereda": 0.0432,
+        "agua": 0.0,
+        "sem_dado": 0.0,
+        "roca_pasto": 0.1331,
+        "solo_exposto": 0.0125,
+        "capoeira_borda": 0.2682
+      },
+      "zona_florestal_pct": 100.0,
+      "usou_cena_umida": true,
+      "calibracao_local": {
+        "brilho_p90_aberto": 0.0875,
+        "bsi_p85_aberto": 0.2404
+      },
+      "indices_validos": {
+        "ndvi": {
+          "p10": 0.4499,
+          "p50": 0.7202,
+          "p90": 0.8112
+        },
+        "ndmi": {
+          "p10": -0.1483,
+          "p50": 0.1608,
+          "p90": 0.2988
+        },
+        "bsi": {
+          "p10": -0.2568,
+          "p50": -0.1203,
+          "p90": 0.1537
+        },
+        "brilho": {
+          "p10": 0.0379,
+          "p50": 0.0471,
+          "p90": 0.0708
+        },
+        "q_swir": {
+          "p10": 0.4234,
+          "p50": 0.4938,
+          "p90": 0.6311
+        }
+      }
+    },
+    "aviso": "ESTIMATIVA baseada em dados medidos Sentinel-2 L2A (Copernicus/AWS) + altura de dossel Meta/WRI (CC BY 4.0) + drenagem. Nao substitui levantamento de campo."
+  },
+  {
+    "id": "989572",
+    "municipio": "Normandia",
+    "lat": 4.138068,
+    "lon": -59.949811,
+    "cena_seca": {
+      "data": "2026-03-05",
+      "itens": [
+        "S2B_20NRK_20260305_0_L2A"
+      ]
+    },
+    "cena_umida": {
+      "data": "2026-08-12"
+    },
+    "legenda": {
+      "0": "mata",
+      "1": "lavrado",
+      "2": "vereda",
+      "3": "agua",
+      "4": "sem_dado",
+      "5": "roca_pasto",
+      "6": "solo_exposto",
+      "7": "capoeira_borda"
+    },
+    "fracoes_v1_atual": {
+      "mata": 0.0463,
+      "lavrado": 0.8711,
+      "vereda": 0.0826,
+      "agua": 0.0,
+      "sem_dado": 0.0
+    },
+    "fracoes_v2_novo": {
+      "mata": 0.0622,
+      "lavrado": 0.8677,
+      "vereda": 0.028,
+      "agua": 0.0,
+      "sem_dado": 0.0,
+      "roca_pasto": 0.0033,
+      "solo_exposto": 0.0055,
+      "capoeira_borda": 0.0333
+    },
+    "diagnostico": {
+      "fracoes_v2": {
+        "mata": 0.0622,
+        "lavrado": 0.8677,
+        "vereda": 0.028,
+        "agua": 0.0,
+        "sem_dado": 0.0,
+        "roca_pasto": 0.0033,
+        "solo_exposto": 0.0055,
+        "capoeira_borda": 0.0333
+      },
+      "zona_florestal_pct": 0.3,
+      "usou_cena_umida": true,
+      "calibracao_local": {
+        "brilho_p90_aberto": 0.1023,
+        "bsi_p85_aberto": 0.2747
+      },
+      "indices_validos": {
+        "ndvi": {
+          "p10": 0.2689,
+          "p50": 0.3504,
+          "p90": 0.6155
+        },
+        "ndmi": {
+          "p10": -0.3002,
+          "p50": -0.2117,
+          "p90": 0.0539
+        },
+        "bsi": {
+          "p10": -0.0171,
+          "p50": 0.2117,
+          "p90": 0.2815
+        },
+        "brilho": {
+          "p10": 0.0578,
+          "p50": 0.0783,
+          "p90": 0.1004
+        },
+        "q_swir": {
+          "p10": 0.5938,
+          "p50": 0.703,
+          "p90": 0.7949
+        }
+      }
+    },
+    "aviso": "ESTIMATIVA baseada em dados medidos Sentinel-2 L2A (Copernicus/AWS) + altura de dossel Meta/WRI (CC BY 4.0) + drenagem. Nao substitui levantamento de campo."
+  },
+  {
+    "id": "996608",
+    "municipio": "Bonfim",
+    "lat": 2.694524,
+    "lon": -60.181692,
+    "cena_seca": {
+      "data": "2026-02-28",
+      "itens": [
+        "S2C_20NRH_20260228_0_L2A",
+        "S2C_20NRJ_20260228_0_L2A"
+      ]
+    },
+    "cena_umida": {
+      "data": "2026-07-23"
+    },
+    "legenda": {
+      "0": "mata",
+      "1": "lavrado",
+      "2": "vereda",
+      "3": "agua",
+      "4": "sem_dado",
+      "5": "roca_pasto",
+      "6": "solo_exposto",
+      "7": "capoeira_borda"
+    },
+    "fracoes_v1_atual": {
+      "mata": 0.0817,
+      "lavrado": 0.8011,
+      "vereda": 0.1173,
+      "agua": 0.0,
+      "sem_dado": 0.0
+    },
+    "fracoes_v2_novo": {
+      "mata": 0.0305,
+      "lavrado": 0.5953,
+      "vereda": 0.104,
+      "agua": 0.0,
+      "sem_dado": 0.0,
+      "roca_pasto": 0.1396,
+      "solo_exposto": 0.0805,
+      "capoeira_borda": 0.0502
+    },
+    "diagnostico": {
+      "fracoes_v2": {
+        "mata": 0.0305,
+        "lavrado": 0.5953,
+        "vereda": 0.104,
+        "agua": 0.0,
+        "sem_dado": 0.0,
+        "roca_pasto": 0.1396,
+        "solo_exposto": 0.0805,
+        "capoeira_borda": 0.0502
+      },
+      "zona_florestal_pct": 0.6,
+      "usou_cena_umida": true,
+      "calibracao_local": {
+        "brilho_p90_aberto": 0.1229,
+        "bsi_p85_aberto": 0.2631
+      },
+      "indices_validos": {
+        "ndvi": {
+          "p10": 0.2015,
+          "p50": 0.387,
+          "p90": 0.6874
+        },
+        "ndmi": {
+          "p10": -0.2849,
+          "p50": -0.1671,
+          "p90": 0.1309
+        },
+        "bsi": {
+          "p10": -0.0863,
+          "p50": 0.1768,
+          "p90": 0.2703
+        },
+        "brilho": {
+          "p10": 0.0477,
+          "p50": 0.0707,
+          "p90": 0.1186
+        },
+        "q_swir": {
+          "p10": 0.5228,
+          "p50": 0.643,
+          "p90": 0.8062
+        }
+      }
+    },
+    "aviso": "ESTIMATIVA baseada em dados medidos Sentinel-2 L2A (Copernicus/AWS) + altura de dossel Meta/WRI (CC BY 4.0) + drenagem. Nao substitui levantamento de campo."
+  }
+]

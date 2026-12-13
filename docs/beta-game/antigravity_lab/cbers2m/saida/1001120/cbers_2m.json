@@ -1,0 +1,18 @@
+{
+  "id": "1001120",
+  "municipio": "São João Da Baliza",
+  "lat": 0.68987,
+  "lon": -59.877369,
+  "lado_m": 1600.0,
+  "resolucao_m": 2.0,
+  "encontrado": true,
+  "cena_id": "CBERS4A_WPM_PCA_RGB321_20260817_226_112",
+  "data_cena": "2026-08-17",
+  "cobertura_valida_pct": 100.0,
+  "nuvem_brilhante_aprox_pct": 0.0,
+  "fonte": "INPE / Brazil Data Cube — colecao CB4A-WPM-PCA-FUSED-1 (CBERS-4A WPM 2 m, dados abertos)",
+  "arquivos": {
+    "recorte_2m": "cbers_2m.png",
+    "comparacao": "comparacao_2m_1001120.png"
+  }
+}

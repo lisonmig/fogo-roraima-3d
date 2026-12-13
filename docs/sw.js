@@ -15,6 +15,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin) return;
+  if (url.pathname.indexOf('/beta-game/') !== -1) return;
   if (url.pathname.endsWith('.mp4')) return; // video: the browser asks for it in parts, straight from the network
   const isStatic = STATIC.test(url.pathname) && !url.pathname.endsWith('sw.js');
   if (isStatic) {

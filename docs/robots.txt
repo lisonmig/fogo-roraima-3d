@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /beta-game/
 
 Sitemap: https://fogororaima.com.br/sitemap.xml

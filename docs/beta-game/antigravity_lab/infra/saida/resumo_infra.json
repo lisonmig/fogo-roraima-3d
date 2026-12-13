@@ -1,0 +1,170 @@
+[
+  {
+    "id": "boa_vista",
+    "municipio": "Boa Vista (1o voo - partida)",
+    "lat": 2.8235,
+    "lon": -60.6758,
+    "contagens": {
+      "estradas": 1638,
+      "edificacoes": 1088,
+      "rios_osm": 49
+    },
+    "binarios_webgl2": {
+      "estradas": {
+        "arquivo": "estradas.bin",
+        "bytes": 440672,
+        "vertices": 31472,
+        "triangulos": 15736,
+        "draw_calls": 1
+      },
+      "edificacoes": {
+        "arquivo": "edificacoes.bin",
+        "bytes": 547988,
+        "vertices": 36563,
+        "triangulos": 21285,
+        "draw_calls": 1
+      }
+    },
+    "servidor_overpass": "https://overpass-api.de/api/interpreter"
+  },
+  {
+    "id": "tepequem",
+    "municipio": "Amajari / Serra do Tepequem (1o voo - destino)",
+    "lat": 3.771,
+    "lon": -61.716,
+    "contagens": {
+      "estradas": 40,
+      "edificacoes": 16,
+      "rios_osm": 21
+    },
+    "binarios_webgl2": {
+      "estradas": {
+        "arquivo": "estradas.bin",
+        "bytes": 59256,
+        "vertices": 4228,
+        "triangulos": 2114,
+        "draw_calls": 1
+      },
+      "edificacoes": {
+        "arquivo": "edificacoes.bin",
+        "bytes": 5208,
+        "vertices": 346,
+        "triangulos": 198,
+        "draw_calls": 1
+      }
+    },
+    "servidor_overpass": "https://overpass.private.coffee/api/interpreter"
+  },
+  {
+    "id": "1001120",
+    "municipio": "São João Da Baliza",
+    "lat": 0.68987,
+    "lon": -59.877369,
+    "contagens": {
+      "estradas": 2,
+      "edificacoes": 0,
+      "rios_osm": 0
+    },
+    "binarios_webgl2": {
+      "estradas": {
+        "arquivo": "estradas.bin",
+        "bytes": 4824,
+        "vertices": 340,
+        "triangulos": 170,
+        "draw_calls": 1
+      },
+      "edificacoes": {
+        "arquivo": "edificacoes.bin",
+        "bytes": 64,
+        "vertices": 0,
+        "triangulos": 0,
+        "draw_calls": 0
+      }
+    },
+    "servidor_overpass": "https://overpass-api.de/api/interpreter"
+  },
+  {
+    "id": "1013596",
+    "municipio": "Caracaraí",
+    "lat": 1.91007,
+    "lon": -61.359077,
+    "contagens": {
+      "estradas": 1,
+      "edificacoes": 0,
+      "rios_osm": 0
+    },
+    "binarios_webgl2": {
+      "estradas": {
+        "arquivo": "estradas.bin",
+        "bytes": 4432,
+        "vertices": 312,
+        "triangulos": 156,
+        "draw_calls": 1
+      },
+      "edificacoes": {
+        "arquivo": "edificacoes.bin",
+        "bytes": 64,
+        "vertices": 0,
+        "triangulos": 0,
+        "draw_calls": 0
+      }
+    },
+    "servidor_overpass": "https://overpass-api.de/api/interpreter"
+  },
+  {
+    "id": "989572",
+    "municipio": "Normandia",
+    "lat": 4.138068,
+    "lon": -59.949811,
+    "contagens": {
+      "estradas": 0,
+      "edificacoes": 0,
+      "rios_osm": 0
+    },
+    "binarios_webgl2": {
+      "estradas": {
+        "arquivo": "estradas.bin",
+        "bytes": 64,
+        "vertices": 0,
+        "triangulos": 0,
+        "draw_calls": 0
+      },
+      "edificacoes": {
+        "arquivo": "edificacoes.bin",
+        "bytes": 64,
+        "vertices": 0,
+        "triangulos": 0,
+        "draw_calls": 0
+      }
+    },
+    "servidor_overpass": "https://overpass-api.de/api/interpreter"
+  },
+  {
+    "id": "996608",
+    "municipio": "Bonfim",
+    "lat": 2.694524,
+    "lon": -60.181692,
+    "contagens": {
+      "estradas": 1,
+      "edificacoes": 0,
+      "rios_osm": 0
+    },
+    "binarios_webgl2": {
+      "estradas": {
+        "arquivo": "estradas.bin",
+        "bytes": 4992,
+        "vertices": 352,
+        "triangulos": 176,
+        "draw_calls": 1
+      },
+      "edificacoes": {
+        "arquivo": "edificacoes.bin",
+        "bytes": 64,
+        "vertices": 0,
+        "triangulos": 0,
+        "draw_calls": 0
+      }
+    },
+    "servidor_overpass": "https://overpass.private.coffee/api/interpreter"
+  }
+]

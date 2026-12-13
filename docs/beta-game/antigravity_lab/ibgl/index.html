@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#12241a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Guardião RR">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="icon" type="image/png" href="../mundo_v2/jogo/icones/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="../mundo_v2/jogo/icones/icon-180.png">
+<title>IBGL-OPS — Tactical Terrain, Geology &amp; Scripted-Ops Workbench (AO Baliza 1001120)</title>
+<style>
+  :root {
+    --bg: #080c0a;
+    --bar: #0e1411;
+    --panel: #111814;
+    --card: #16201a;
+    --border: rgba(108, 178, 134, 0.28);
+    --border-hi: rgba(240, 184, 87, 0.72);
+    --ink: #e8efe9;
+    --muted: #8ea396;
+    --green: #4ad687;
+    --cyan: #3ef2c8;
+    --amber: #f0b857;
+    --blue: #5da9f6;
+    --red: #ef6c44;
+    --mag: #e86bff;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink);
+    font: 12px/1.35 system-ui, -apple-system, Segoe UI, sans-serif;
+  }
+
+  .app-shell {
+    display: grid;
+    grid-template-rows: auto 1fr 164px;
+    grid-template-columns: 1fr 372px;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  /* Top Command Ribbon */
+  #topBar {
+    grid-column: 1 / 3;
+    display: flex; align-items: center; flex-wrap: wrap; gap: 5px; row-gap: 4px;
+    padding: 5px 8px; min-height: 40px;
+    background: var(--bar); border-bottom: 1px solid var(--border);
+    overflow-x: visible; white-space: normal;
+  }
+  .brand { font: 800 11.5px ui-monospace, Consolas, monospace; color: var(--amber); letter-spacing: 0.03em; }
+  .sep { width: 1px; height: 20px; background: rgba(255,255,255,0.12); flex: none; }
+  select, button, input[type="text"], textarea {
+    font: 600 10.5px system-ui, sans-serif; color: var(--ink);
+    background: var(--card); border: 1px solid var(--border); border-radius: 5px;
+    padding: 3px 6px;
+  }
+  button { cursor: pointer; min-height: 26px; }
+  button:hover { border-color: var(--border-hi); }
+  button.active { background: #1a4d32; border-color: var(--green); color: #fff; }
+  button.danger { background: #5b1d15; border-color: var(--red); color: #ffd9d2; }
+  .badge {
+    display: inline-flex; align-items: center; padding: 2px 6px; border-radius: 4px;
+    font: 700 9.5px ui-monospace, Consolas, monospace; letter-spacing: 0.04em;
+  }
+  .b-meas { background: rgba(74, 214, 135, 0.14); color: #7ef0b0; border: 1px solid rgba(74, 214, 135, 0.45); }
+  .b-mod  { background: rgba(93, 169, 246, 0.14); color: #96cbff; border: 1px solid rgba(93, 169, 246, 0.45); }
+  .b-sim  { background: rgba(240, 184, 87, 0.16); color: #ffd98a; border: 1px solid rgba(240, 184, 87, 0.55); }
+
+  /* Center Stage: Split 3D + 2D Map */
+  #stageWrap {
+    grid-row: 2; grid-column: 1;
+    display: flex; flex-direction: column; min-width: 0; min-height: 0;
+    background: #060908; border-right: 1px solid var(--border);
+  }
+  #toolBar {
+    display: flex; align-items: center; gap: 6px; padding: 5px 8px;
+    background: #0c120f; border-bottom: 1px solid var(--border); flex-wrap: wrap;
+  }
+  .tool-lbl { font: 700 10px ui-monospace, Consolas, monospace; color: var(--muted); text-transform: uppercase; margin-right: 2px; }
+  #viewports {
+    flex: 1; display: grid; grid-template-columns: 1.25fr 1fr; min-height: 0; gap: 2px; background: #040706;
+  }
+  #viewports.mode-3d, #viewports.mode-2d { grid-template-columns: 1fr; gap: 0; }
+  .vp-pane { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+  #viewports.mode-3d #pane2d, #viewports.mode-2d #pane3d { display: none; }
+  #glCanvas, #mapCanvas { width: 100%; height: 100%; display: block; }
+  #hudCanvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; display: block; }
+  .vp-tag {
+    position: absolute; top: 8px; left: 8px; z-index: 5; pointer-events: none;
+    background: rgba(8, 12, 10, 0.86); border: 1px solid var(--border); border-radius: 4px;
+    padding: 3px 7px; font: 700 10px ui-monospace, Consolas, monospace; color: var(--amber);
+  }
+  #camHint {
+    position: absolute; bottom: 8px; left: 8px; z-index: 5; pointer-events: none;
+    background: rgba(8, 12, 10, 0.78); border-radius: 4px; padding: 2px 7px;
+    font: 10px ui-monospace, Consolas, monospace; color: var(--muted);
+  }
+
+  /* Right Inspector Panel */
+  #inspector {
+    grid-row: 2 / 4; grid-column: 2;
+    display: flex; flex-direction: column; min-height: 0;
+    background: var(--panel);
+  }
+  .tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; padding: 6px 6px 0; background: var(--bar); border-bottom: 1px solid var(--border); }
+  .tab-btn {
+    border-radius: 5px 5px 0 0; border-bottom: none; padding: 6px 2px;
+    font: 700 10px ui-monospace, Consolas, monospace; text-align: center; background: #0e1411; color: var(--muted);
+  }
+  .tab-btn.active { background: var(--panel); color: var(--amber); border-color: var(--border); }
+  .tab-body { flex: 1; overflow-y: auto; padding: 10px; display: none; }
+  .tab-body.active { display: block; }
+
+  .sec { font: 700 10px ui-monospace, Consolas, monospace; color: var(--amber); text-transform: uppercase; letter-spacing: 0.05em; margin: 10px 0 5px; }
+  .sec:first-child { margin-top: 2px; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
+  .btn-row button { flex: 1 1 auto; }
+  .kv-grid { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 7px 9px; font-size: 11px; margin-bottom: 8px; }
+  .kv-k { color: var(--muted); }
+  .kv-v { font: 700 11px ui-monospace, Consolas, monospace; text-align: right; }
+  .sl-row { display: grid; grid-template-columns: 88px 1fr 56px; align-items: center; gap: 6px; font-size: 11px; margin-bottom: 5px; }
+  .sl-row input[type="range"] { width: 100%; accent-color: var(--green); }
+  .sl-row span { font: 700 10.5px ui-monospace, Consolas, monospace; color: var(--amber); text-align: right; }
+
+  .legend-list { display: flex; flex-direction: column; gap: 4px; font-size: 10.5px; margin-bottom: 8px; }
+  .leg-item { display: flex; align-items: center; gap: 6px; }
+  .swatch { width: 12px; height: 12px; border-radius: 2px; border: 1px solid rgba(255,255,255,0.25); flex: none; }
+
+  textarea#scriptEditor {
+    width: 100%; height: 150px; resize: vertical; font: 10.5px/1.35 ui-monospace, Consolas, monospace;
+    background: #0a0f0c; color: #b9f5d0; user-select: text;
+  }
+  #opsLog {
+    max-height: 115px; overflow-y: auto; background: #0a0f0c; border: 1px solid var(--border);
+    border-radius: 5px; padding: 6px; font: 10.5px/1.35 ui-monospace, Consolas, monospace; color: #c7d9cd;
+  }
+  .note-box { background: rgba(240,184,87,0.08); border: 1px solid rgba(240,184,87,0.3); border-radius: 6px; padding: 6px 8px; font-size: 10.5px; color: #ead7b0; margin-bottom: 7px; }
+
+  /* Bottom Profile Dock */
+  #bottomDock {
+    grid-row: 3; grid-column: 1;
+    display: flex; flex-direction: column; min-width: 0;
+    background: #090e0c; border-top: 1px solid var(--border); border-right: 1px solid var(--border);
+  }
+  #profileBar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 4px 8px; background: #0d1410; border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  #profileCanvas { flex: 1; width: 100%; min-height: 0; display: block; }
+  #coordStrip {
+    padding: 3px 8px; background: #060908; border-top: 1px solid rgba(255,255,255,0.08);
+    font: 700 10.5px ui-monospace, Consolas, monospace; color: #96cbff;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  /* Provenance Modal & Loader */
+  #provModal {
+    position: fixed; inset: 0; z-index: 80; background: rgba(4,7,5,0.82);
+    display: flex; align-items: center; justify-content: center; padding: 16px;
+  }
+  #provModal.hidden { display: none; }
+  .modal-card { width: min(600px, 100%); max-height: 85vh; overflow-y: auto; background: #101713; border: 1px solid var(--amber); border-radius: 10px; padding: 14px; }
+  #loader {
+    position: fixed; inset: 0; z-index: 90; background: #070b09;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    font: 700 13px ui-monospace, Consolas, monospace; color: var(--amber);
+  }
+  #loader.hidden { display: none; }
+  @media (max-width: 900px) {
+    html, body { overflow: auto; }
+    .app-shell { grid-template-columns: 1fr; grid-template-rows: auto 52vh auto auto; height: auto; min-height: 100vh; }
+    #topBar { grid-column: 1; }
+    #stageWrap { grid-column: 1; grid-row: 2; border-right: none; border-bottom: 1px solid var(--border); }
+    #bottomDock { grid-column: 1; grid-row: 3; height: 150px; border-right: none; }
+    #inspector { grid-column: 1; grid-row: 4; max-height: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <!-- TOP COMMAND RIBBON -->
+  <header id="topBar">
+    <span class="brand" data-i18n="brand_ops">IBGL-OPS · 1001120</span>
+    <span class="badge b-meas" data-i18n="badge_meas">MEAS</span>
+    <span class="badge b-mod" data-i18n="badge_geo">GEO</span>
+    <span class="badge b-sim" data-i18n="badge_sim">SIM</span>
+    <select id="selLang" aria-label="Language">
+      <option value="en">EN · US</option>
+      <option value="pt">PT · BR</option>
+      <option value="es">ES</option>
+      <option value="zh">中文</option>
+    </select>
+    <div class="sep"></div>
+
+    <button type="button" class="active" data-layout="split" data-i18n="layout_split">Split</button>
+    <button type="button" data-layout="3d" data-i18n="layout_3d">Full 3D</button>
+    <button type="button" data-layout="2d" data-i18n="layout_2d">Full 2D</button>
+    <div class="sep"></div>
+
+    <label style="font-size:10.5px;color:var(--muted)"><span data-i18n="lbl_layer">Layer:</span>
+      <select id="selLayer" aria-label="GIS Layer">
+        <option value="cbers_sat" data-i18n="layer_cbers">CBERS-4A 2m + Sentinel-2</option>
+        <option value="mobility" data-i18n="layer_mobility">Mobility / Trafficability</option>
+        <option value="geology" data-i18n="layer_geology">Geology &amp; Pedology</option>
+        <option value="slope" data-i18n="layer_slope">Slope Grade (Deg)</option>
+        <option value="hydrology" data-i18n="layer_hydrology">Hydrology / Mud / Flood</option>
+        <option value="canopy" data-i18n="layer_canopy">Canopy Concealment (CHM 10m)</option>
+        <option value="viewshed" data-i18n="layer_viewshed">360° OP Viewshed</option>
+        <option value="uncertainty" data-i18n="layer_uncertainty">Geographic Uncertainty</option>
+      </select>
+    </label>
+
+    <select id="selCamMode" aria-label="Camera Mode">
+      <option value="orbital" data-i18n="cam_orbital">🛰 Orbital</option>
+      <option value="drone" data-i18n="cam_drone">🚁 Drone 60m</option>
+      <option value="ground" data-i18n="cam_ground">🥾 Ground 1.7m</option>
+    </select>
+    <select id="selOptical" aria-label="Optical Sensor Mode">
+      <option value="standard" data-i18n="opt_standard">Standard</option>
+      <option value="nvg_sim" data-i18n="opt_nvg">Sim NVG</option>
+      <option value="thermal_sim" data-i18n="opt_thermal">Sim Thermal</option>
+    </select>
+    <button id="btnZoom" type="button">1×</button>
+    <button id="btnGrade" type="button" data-i18n="grade_photoreal">Vision 1: Photoreal</button>
+
+    <button id="btnContours" type="button" class="active" data-i18n="btn_contours">Contours</button>
+    <button id="btnGrid" type="button" class="active" data-i18n="btn_grid">Grid</button>
+    <button id="btnCanopy3d" type="button" data-i18n="btn_chm3d">3D CHM</button>
+    <button id="btnTrees" type="button" class="active" data-i18n="btn_trees">Trees</button>
+    <label style="font-size:10.5px;color:var(--muted);display:flex;align-items:center;gap:4px"><span data-i18n="lbl_exag">Exag:</span>
+      <input id="slExag" type="range" min="1.0" max="2.5" step="0.1" value="1.3" style="width:48px">
+      <span id="vExag" style="font-family:monospace;color:var(--amber)">1.3×</span>
+    </label>
+
+    <div style="margin-left:auto;display:flex;gap:5px;align-items:center;flex-wrap:wrap">
+      <span id="perfTag" style="font:700 10.5px ui-monospace,monospace;color:var(--green)">-- FPS</span>
+      <button id="btnProv" type="button" data-i18n="btn_info">Info</button>
+      <a id="lnkPlayground" href="playground.html" data-i18n="lnk_playground" style="color:var(--cyan);text-decoration:none;font-weight:700;font-size:11px;border:1px solid rgba(62,242,200,0.45);padding:3px 6px;border-radius:5px;background:rgba(62,242,200,0.08)">🧭 Playground</a>
+      <button id="btnLancarMissaoFPS" type="button" style="background:linear-gradient(135deg,#2a8a52,#48b86e);border-color:#7ef0b0;color:#fff;font-weight:800;padding:4px 10px">🎮 INICIAR MISSÃO NO CAMPO (FPS)</button>
+      <a href="../mundo_v2/jogo.html" style="color:var(--amber);text-decoration:none;font-weight:700;font-size:11px;border:1px solid rgba(240,184,87,0.45);padding:3px 7px;border-radius:5px">← Menu do Jogo</a>
+    </div>
+  </header>
+
+  <!-- CENTER STAGE: 3D GIS + 2D TACTICAL MAP -->
+  <main id="stageWrap">
+    <div id="toolBar">
+      <span class="tool-lbl" data-i18n="lbl_click_tool">Click Tool:</span>
+      <button type="button" class="active" data-tool="inspect" data-i18n="tool_inspect">⌖ Inspect</button>
+      <button type="button" data-tool="waypoint" data-i18n="tool_waypoint">🚩 + Route WP</button>
+      <button type="button" data-tool="transect" data-i18n="tool_transect">⛏ Geo Transect A→B</button>
+      <button type="button" data-tool="los" data-i18n="tool_los">👁 Set LOS Target</button>
+      <button type="button" data-tool="op" data-i18n="tool_op">📡 Set 360° OP</button>
+      <button type="button" data-tool="drop_eye" data-i18n="tool_drop_eye">🥾 Drop Ground Eye</button>
+      <div class="sep"></div>
+      <span id="toolStatus" style="font:10.5px ui-monospace,monospace;color:var(--cyan)" data-i18n="hint_inspect">Click 3D terrain or 2D map to inspect MGRS, geology &amp; trafficability</span>
+    </div>
+
+    <div id="viewports">
+      <div id="pane3d" class="vp-pane">
+        <div id="vp3dTag" class="vp-tag" data-i18n="vp_3d_tag">3D TERRAIN WORKBENCH · COPERNICUS DEM + CBERS-4A 2m</div>
+        <canvas id="glCanvas"></canvas>
+        <canvas id="hudCanvas"></canvas>
+        <div id="camHint" data-i18n="cam_hint_orbital">Orbital: Drag=Orbit · Shift+Drag/Right=Pan · Wheel=Zoom · WASD=Move · Z=OpticsZoom</div>
+      </div>
+      <div id="pane2d" class="vp-pane">
+        <div class="vp-tag" data-i18n="vp_2d_tag">2D TOPOGRAPHIC / TACTICAL MAP · UTM 21N</div>
+        <canvas id="mapCanvas"></canvas>
+      </div>
+    </div>
+  </main>
+
+  <!-- BOTTOM DOCK: CROSS-SECTION / LOS / ROUTE PROFILE -->
+  <section id="bottomDock">
+    <div id="profileBar">
+      <div style="display:flex;gap:5px;align-items:center">
+        <span class="tool-lbl" data-i18n="lbl_profile_view">Profile View:</span>
+        <button type="button" class="active" data-prof="geology" data-i18n="prof_geo">⛏ Geology Cross-Section A→B</button>
+        <button type="button" data-prof="los" data-i18n="prof_los">👁 LOS Elevation &amp; Canopy</button>
+        <button type="button" data-prof="route" data-i18n="prof_route">🚩 Route Slope &amp; Trafficability</button>
+      </div>
+      <span id="profileSummary" style="font:10.5px ui-monospace,monospace;color:var(--amber)"></span>
+    </div>
+    <canvas id="profileCanvas"></canvas>
+    <div id="coordStrip" data-i18n="coord_loading">Loading Baliza AO coordinates…</div>
+  </section>
+
+  <!-- RIGHT INSPECTOR PANEL -->
+  <aside id="inspector">
+    <div class="tabs">
+      <button type="button" class="tab-btn active" data-tab="tabMob" data-i18n="tab_mob">MOBILITY</button>
+      <button type="button" class="tab-btn" data-tab="tabGeo" data-i18n="tab_geo">GEOLOGY</button>
+      <button type="button" class="tab-btn" data-tab="tabVis" data-i18n="tab_vis">VISIB</button>
+      <button type="button" class="tab-btn" data-tab="tabEnv" data-i18n="tab_env">ATMO</button>
+      <button type="button" class="tab-btn" data-tab="tabOps" data-i18n="tab_ops">OPS</button>
+    </div>
+
+    <!-- 1. MOBILITY / TRAFFICABILITY -->
+    <div id="tabMob" class="tab-body active">
+      <div class="sec" data-i18n="sec_mob_profile">Unit Mobility Profile</div>
+      <div class="btn-row">
+        <button type="button" data-profile="dismounted" data-i18n="prof_foot">🥾 Foot</button>
+        <button type="button" class="active" data-profile="wheeled_4x4" data-i18n="prof_4x4">🚙 4×4</button>
+        <button type="button" data-profile="tracked" data-i18n="prof_tracked">🚜 Tracked</button>
+      </div>
+      <div class="kv-grid">
+        <span class="kv-k" data-i18n="kv_ao_split">AO GO / SLOW / NO-GO</span><span class="kv-v" id="mobStats">--</span>
+        <span class="kv-k" data-i18n="kv_rt_dist">Route Distance</span><span class="kv-v" id="rtDist">--</span>
+        <span class="kv-k" data-i18n="kv_rt_time">Est. Transit Time</span><span class="kv-v" id="rtTime">--</span>
+        <span class="kv-k" data-i18n="kv_rt_elev">Ascent / Descent</span><span class="kv-v" id="rtElev">--</span>
+        <span class="kv-k" data-i18n="kv_rt_cross">Water Crossings</span><span class="kv-v" id="rtCross">--</span>
+        <span class="kv-k" data-i18n="kv_rt_split">Route GO / SLOW / NO-GO</span><span class="kv-v" id="rtSplit">--</span>
+      </div>
+      <div class="btn-row">
+        <button id="btnSolveRoute" type="button" class="active" data-i18n="btn_solve_rt">▶ Re-Solve A* Route</button>
+        <button id="btnClearRoute" type="button" data-i18n="btn_clear_rt">✕ Clear WPs</button>
+      </div>
+      <div class="sec" data-i18n="sec_rt_bn">Route Bottlenecks &amp; Waypoints</div>
+      <div id="rtBottlenecks" class="note-box" data-i18n="msg_add_wps">Add ≥2 waypoints to solve least-cost A* route.</div>
+      <div id="wpList" class="legend-list"></div>
+    </div>
+
+    <!-- 2. GEOLOGY & PEDOLOGY -->
+    <div id="tabGeo" class="tab-body">
+      <div class="sec" data-i18n="sec_geo_pt">Inspected Point Geotechnical Data [Modeled]</div>
+      <div class="kv-grid">
+        <span class="kv-k" data-i18n="kv_geo_unit">Soil / Geo Unit</span><span class="kv-v" id="geoUnit">--</span>
+        <span class="kv-k" data-i18n="kv_geo_lith">Lithology</span><span class="kv-v" id="geoLith" style="font-size:10px">--</span>
+        <span class="kv-k" data-i18n="kv_geo_bear">Live Bearing Capacity</span><span class="kv-v" id="geoBear">--</span>
+        <span class="kv-k" data-i18n="kv_geo_perm">Permeability</span><span class="kv-v" id="geoPerm">--</span>
+        <span class="kv-k" data-i18n="kv_geo_wt">Water Table Depth</span><span class="kv-v" id="geoWt">--</span>
+        <span class="kv-k" data-i18n="kv_geo_mud">Mud / Surface Water</span><span class="kv-v" id="geoMud">--</span>
+      </div>
+      <div id="geoDesc" class="note-box" data-i18n="geo_desc_init">Click terrain or 2D map to inspect subsurface horizons.</div>
+      <div class="sec" data-i18n="sec_geo_units">Guiana Shield / Baliza Units</div>
+      <div id="geoLegend" class="legend-list"></div>
+      <div class="btn-row">
+        <button id="btnGeoOverlay" type="button" data-i18n="btn_geo_ov">Show Geology Layer</button>
+        <button id="btnGeoProfile" type="button" data-i18n="btn_geo_prof">Focus Transect Profile</button>
+      </div>
+    </div>
+
+    <!-- 3. VISIBILITY / LOS / VIEWSHED -->
+    <div id="tabVis" class="tab-body">
+      <div class="sec" data-i18n="sec_vis_op">Observation Post (OP) &amp; Viewshed</div>
+      <div class="btn-row">
+        <button type="button" class="active" data-oph="1.7" data-i18n="oph_eye">1.7m Eye</button>
+        <button type="button" data-oph="3.5" data-i18n="oph_mast">3.5m Mast</button>
+        <button type="button" data-oph="15" data-i18n="oph_tower">15m Tower</button>
+        <button type="button" data-oph="60" data-i18n="oph_drone">60m Drone</button>
+      </div>
+      <label class="sl-row"><span data-i18n="lbl_range">Range</span><input id="slVisRange" type="range" min="250" max="2000" step="50" value="1200"><span id="vVisRange">1200 m</span></label>
+      <div class="btn-row">
+        <button id="btnCanopyBlock" type="button" class="active">🌳 CHM Canopy Blocking: ON</button>
+        <button id="btnRunViewshed" type="button" data-i18n="btn_run_vs">📡 Compute Viewshed</button>
+      </div>
+      <div class="kv-grid">
+        <span class="kv-k" data-i18n="kv_vis_opt">Optical Range (Weather)</span><span class="kv-v" id="visOptRange">--</span>
+        <span class="kv-k" data-i18n="kv_vis_cov">360° Viewshed Coverage</span><span class="kv-v" id="visCovPct">--</span>
+        <span class="kv-k" data-i18n="kv_vis_los">Point-to-Point LOS</span><span class="kv-v" id="visLosStatus">--</span>
+        <span class="kv-k" data-i18n="kv_vis_dist">LOS Dist / Azimuth</span><span class="kv-v" id="visLosDist">--</span>
+      </div>
+      <div class="note-box" data-i18n="note_vis_opt">Optical NVG / Thermal modes are simulated sensor degradation models combined with real DEM + Meta/WRI 10 m CHM canopy obstruction.</div>
+    </div>
+
+    <!-- 4. ATMOSPHERE / SEASON / ACOUSTICS -->
+    <div id="tabEnv" class="tab-body">
+      <div class="sec" data-i18n="sec_env_wx">Weather Conditions [Simulated]</div>
+      <div class="btn-row">
+        <button type="button" data-weather="dry_clear" data-i18n="wx_clear">Clear</button>
+        <button type="button" class="active" data-weather="humid_mist" data-i18n="wx_mist">Mist</button>
+        <button type="button" data-weather="tropical_shower" data-i18n="wx_shower">Shower</button>
+        <button type="button" data-weather="heavy_squall" data-i18n="wx_squall">Squall</button>
+        <button type="button" data-weather="night_rain" data-i18n="wx_night">Night Rain</button>
+      </div>
+      <label class="sl-row"><span data-i18n="lbl_rain">Rain</span><input id="slRain" type="range" min="0" max="28" step="0.5" value="0"><span id="vRain">0.0 mm/h</span></label>
+      <label class="sl-row"><span data-i18n="lbl_fog">Fog / Mist</span><input id="slFog" type="range" min="0" max="100" step="1" value="58"><span id="vFog">58%</span></label>
+      <label class="sl-row"><span data-i18n="lbl_humid">Humidity</span><input id="slHumid" type="range" min="25" max="100" step="1" value="94"><span id="vHumid">94%</span></label>
+      <label class="sl-row"><span data-i18n="lbl_wind">Wind</span><input id="slWind" type="range" min="0" max="20" step="0.5" value="1.8"><span id="vWind">1.8 m/s</span></label>
+
+      <div class="sec" data-i18n="sec_env_solar">NOAA Solar Clock &amp; Season [Simulated]</div>
+      <div class="btn-row">
+        <button type="button" data-time="dawn">06:05</button>
+        <button type="button" data-time="morning">09:00</button>
+        <button type="button" data-time="midday">12:30</button>
+        <button type="button" data-time="dusk">18:25</button>
+        <button type="button" data-time="night">22:30</button>
+      </div>
+      <label class="sl-row"><span data-i18n="lbl_local_time">Local Time</span><input id="slHour" type="range" min="0" max="23.95" step="0.05" value="8.5"><span id="vHour">08:30</span></label>
+      <label class="sl-row"><span data-i18n="lbl_season">Season</span><input id="slSeason" type="range" min="0" max="100" step="1" value="50"><span id="vSeason">Transition</span></label>
+      <div class="btn-row">
+        <button id="btnHeadlamp" type="button" data-i18n="btn_headlamp">🔦 Headlamp</button>
+        <button id="btnAudio" type="button" data-i18n="btn_audio">🔇 3D Audio</button>
+      </div>
+    </div>
+
+    <!-- 5. SCRIPTED OPS, RECORDER, REPLAY & EXPORTS -->
+    <div id="tabOps" class="tab-body">
+      <div class="sec" data-i18n="sec_ops_scen">Scripted Ops Scenarios (Editable)</div>
+      <select id="selScenario" style="width:100%;margin-bottom:6px"></select>
+      <div class="btn-row">
+        <button id="btnRunScript" type="button" class="active" data-i18n="btn_run_ops">▶ Run Ops</button>
+        <button id="btnPauseScript" type="button" data-i18n="btn_pause_ops">⏸ Pause</button>
+        <button id="btnResetScript" type="button" data-i18n="btn_reset_ops">↺ Reset</button>
+      </div>
+      <div style="font:700 10.5px ui-monospace,monospace;color:var(--cyan);margin-bottom:4px" id="scriptClock">T+0.0s / 48.0s · IDLE</div>
+
+      <div class="sec" data-i18n="sec_ops_rec">Session Recording &amp; After-Action Replay</div>
+      <div class="btn-row">
+        <button id="btnRec" type="button" data-i18n="btn_rec_start">⏺ Start REC</button>
+        <button id="btnReplayPlay" type="button" data-i18n="btn_replay_play">▶ Replay</button>
+        <select id="selReplaySpd" style="width:68px">
+          <option value="1">1×</option>
+          <option value="2">2×</option>
+          <option value="4">4×</option>
+        </select>
+      </div>
+      <label class="sl-row"><span data-i18n="lbl_timeline">Timeline</span><input id="slReplay" type="range" min="0" max="1" step="0.1" value="0"><span id="vReplay">0.0 s</span></label>
+
+      <div class="sec" data-i18n="sec_ops_json">Mission Script JSON (Editable)</div>
+      <textarea id="scriptEditor" spellcheck="false"></textarea>
+      <div class="btn-row" style="margin-top:4px">
+        <button id="btnApplyScript" type="button" data-i18n="btn_apply_json">Apply Edited JSON</button>
+      </div>
+
+      <div class="sec" data-i18n="sec_ops_log">Operations Event Log &amp; GIS Exports</div>
+      <div id="opsLog"></div>
+      <div class="btn-row" style="margin-top:6px">
+        <button id="btnExpAar" type="button" data-i18n="btn_exp_aar">⬇ AAR JSON</button>
+        <button id="btnExpGeo" type="button" data-i18n="btn_exp_geo">⬇ Route GeoJSON</button>
+        <button id="btnExpCsv" type="button" data-i18n="btn_exp_csv">⬇ Telemetry CSV</button>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<!-- Provenance Modal -->
+<div id="provModal" class="hidden">
+  <div class="modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <strong style="color:var(--amber);font-size:14px" data-i18n="prov_title">AO Baliza (1001120) — Data Provenance &amp; Noncombat Guardrail</strong>
+      <button id="btnProvClose" type="button" data-i18n="btn_close">✕ Close</button>
+    </div>
+    <p style="font-size:11.5px;color:#c2d4c8;margin:0 0 8px" data-i18n="prov_intro">
+      IBGL-OPS separates real remote-sensing measurements from modeled geotechnical/hydrological layers and simulated operational conditions:
+    </p>
+    <ul id="provList" style="list-style:none;padding:0;margin:0 0 10px;display:flex;flex-direction:column;gap:5px;font-size:11.5px"></ul>
+    <div id="provSources" style="font-size:10.5px;color:var(--muted);border-top:1px solid rgba(255,255,255,0.1);padding-top:8px"></div>
+  </div>
+</div>
+
+<div id="loader">
+  <div data-i18n="loader_title">IBGL-OPS COMMAND-POST WORKBENCH</div>
+  <div id="loaderMsg" data-i18n="loader_msg">Loading São João da Baliza (1001120) multi-sensor data…</div>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#12241a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Guardião RR">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="icon" type="image/png" href="../mundo_v2/jogo/icones/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="../mundo_v2/jogo/icones/icon-180.png">
+<title>IBGL-SANDBOX — Separated Terrain Exploration &amp; Navigation Playground</title>
+<style>
+  :root {
+    --bg: #080c0a;
+    --bar: #0e1411;
+    --panel: #111814;
+    --card: #16201a;
+    --border: rgba(108, 178, 134, 0.28);
+    --border-hi: rgba(240, 184, 87, 0.72);
+    --ink: #e8efe9;
+    --muted: #8ea396;
+    --green: #4ad687;
+    --cyan: #3ef2c8;
+    --amber: #f0b857;
+    --red: #ef6c44;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink);
+    font: 12px/1.35 system-ui, -apple-system, Segoe UI, sans-serif;
+  }
+  .sb-shell {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    grid-template-columns: 1fr 330px;
+    height: 100vh;
+    width: 100vw;
+  }
+  #topBar {
+    grid-column: 1 / 3;
+    display: flex; align-items: center; flex-wrap: wrap; gap: 5px; row-gap: 4px;
+    padding: 5px 8px; min-height: 40px;
+    background: var(--bar); border-bottom: 1px solid var(--border);
+  }
+  .brand { font: 800 11.5px ui-monospace, Consolas, monospace; color: var(--cyan); letter-spacing: 0.03em; }
+  .sep { width: 1px; height: 20px; background: rgba(255,255,255,0.12); flex: none; }
+  select, button, input[type="number"] {
+    font: 600 10.5px system-ui, sans-serif; color: var(--ink);
+    background: var(--card); border: 1px solid var(--border); border-radius: 5px;
+    padding: 3px 6px;
+  }
+  button { cursor: pointer; min-height: 26px; }
+  button:hover { border-color: var(--border-hi); }
+  button.active { background: #1a4d32; border-color: var(--green); color: #fff; }
+  .badge {
+    display: inline-flex; align-items: center; padding: 2px 6px; border-radius: 4px;
+    font: 700 9.5px ui-monospace, Consolas, monospace; letter-spacing: 0.04em;
+  }
+  .b-meas { background: rgba(74, 214, 135, 0.14); color: #7ef0b0; border: 1px solid rgba(74, 214, 135, 0.45); }
+  .b-syn  { background: rgba(240, 184, 87, 0.16); color: #ffd98a; border: 1px solid rgba(240, 184, 87, 0.55); }
+
+  #stage { position: relative; grid-row: 2; grid-column: 1; min-width: 0; min-height: 0; background: #050806; border-right: 1px solid var(--border); }
+  #glCanvas { width: 100%; height: 100%; display: block; }
+  #hudCanvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; display: block; }
+  #vpTag {
+    position: absolute; top: 8px; left: 8px; z-index: 5; pointer-events: none;
+    max-width: 34%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    background: rgba(8, 12, 10, 0.86); border: 1px solid var(--border); border-radius: 4px;
+    padding: 3px 7px; font: 700 10px ui-monospace, Consolas, monospace; color: var(--amber);
+  }
+  #camHint {
+    position: absolute; bottom: 8px; left: 8px; z-index: 5; pointer-events: none;
+    background: rgba(8, 12, 10, 0.78); border-radius: 4px; padding: 2px 7px;
+    font: 10px ui-monospace, Consolas, monospace; color: var(--muted);
+  }
+  #coordStrip {
+    position: absolute; top: 8px; right: 8px; z-index: 5; pointer-events: none;
+    max-width: 34%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    background: rgba(8, 12, 10, 0.82); border: 1px solid var(--border); border-radius: 4px;
+    padding: 3px 8px; font: 700 10px ui-monospace, Consolas, monospace; color: #96cbff;
+  }
+
+  #miniMapWrap {
+    position: absolute; top: 38px; left: 8px; width: 220px; height: 220px; z-index: 6;
+    background: rgba(8, 12, 10, 0.92); border: 1px solid var(--border); border-radius: 7px; overflow: hidden;
+  }
+  #miniMapWrap.hidden { display: none; }
+  #mapCanvas { width: 100%; height: 100%; display: block; }
+
+  #sidePanel {
+    grid-row: 2; grid-column: 2; background: var(--panel); overflow-y: auto; padding: 10px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .sec { font: 700 10px ui-monospace, Consolas, monospace; color: var(--amber); text-transform: uppercase; letter-spacing: 0.05em; margin: 6px 0 3px; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 5px; }
+  .btn-row button { flex: 1 1 auto; }
+  .kv-grid { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 7px 9px; font-size: 11px; }
+  .kv-k { color: var(--muted); }
+  .kv-v { font: 700 11px ui-monospace, Consolas, monospace; text-align: right; }
+  .sl-row { display: grid; grid-template-columns: 78px 1fr 52px; align-items: center; gap: 6px; font-size: 11px; }
+  .sl-row input[type="range"] { width: 100%; accent-color: var(--green); }
+  .sl-row span { font: 700 10.5px ui-monospace, Consolas, monospace; color: var(--amber); text-align: right; }
+  .note-box { background: rgba(240,184,87,0.08); border: 1px solid rgba(240,184,87,0.3); border-radius: 6px; padding: 6px 8px; font-size: 10.5px; color: #ead7b0; }
+
+  #loader {
+    position: fixed; inset: 0; z-index: 90; background: #070b09;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    font: 700 13px ui-monospace, Consolas, monospace; color: var(--amber);
+  }
+  #loader.hidden { display: none; }
+  @media (max-width: 900px) {
+    html, body { overflow: auto; }
+    .sb-shell { grid-template-columns: 1fr; grid-template-rows: auto 56vh auto; height: auto; min-height: 100vh; }
+    #topBar { grid-column: 1; }
+    #stage { grid-column: 1; grid-row: 2; border-right: none; border-bottom: 1px solid var(--border); }
+    #sidePanel { grid-column: 1; grid-row: 3; }
+    #miniMapWrap { width: 140px; height: 140px; }
+  }
+</style>
+</head>
+<body>
+<div class="sb-shell">
+  <header id="topBar">
+    <span class="brand" data-i18n="brand_sandbox">IBGL-SANDBOX · EXPLORATION</span>
+    <span id="provBadge" class="badge b-meas" data-i18n="badge_meas">MEAS</span>
+    <select id="selLang" aria-label="Language">
+      <option value="en">EN · US</option>
+      <option value="pt">PT · BR</option>
+      <option value="es">ES</option>
+      <option value="zh">中文</option>
+    </select>
+    <div class="sep"></div>
+
+    <label style="font-size:10.5px;color:var(--muted)"><span data-i18n="sb_src_lbl">Terrain:</span>
+      <select id="selTerrain" aria-label="Terrain Source">
+        <option value="real:1001120" data-i18n="sb_src_1001120">Real · Baliza 1001120 (Jungle + CBERS 2m)</option>
+        <option value="real:1013596" data-i18n="sb_src_1013596">Real · Caracaraí 1013596 (Jungle/Vereda)</option>
+        <option value="real:996608" data-i18n="sb_src_996608">Real · Bonfim 996608 (Savanna/Lavrado)</option>
+        <option value="real:989572" data-i18n="sb_src_989572">Real · Normandia 989572 (Highland Savanna)</option>
+        <option value="syn:jungle_valley" data-i18n="sb_src_syn_jungle">Synthetic · Unknown Jungle Valley</option>
+        <option value="syn:savanna_lavrado" data-i18n="sb_src_syn_savanna">Synthetic · Unknown Savanna (Lavrado)</option>
+        <option value="syn:mixed_transition" data-i18n="sb_src_syn_mixed">Synthetic · Unknown Mixed Riverine</option>
+      </select>
+    </label>
+    <button id="btnNewSeed" type="button" data-i18n="sb_new_seed">🎲 New Seed</button>
+    <div class="sep"></div>
+
+    <select id="selCamMode" aria-label="Camera Mode">
+      <option value="orbital" data-i18n="cam_orbital">🛰 Orbital</option>
+      <option value="drone" selected data-i18n="cam_drone">🚁 Drone 60m</option>
+      <option value="ground" data-i18n="cam_ground">🥾 Ground 1.7m</option>
+    </select>
+    <select id="selOptical" aria-label="Optical Sensor Mode">
+      <option value="standard" data-i18n="opt_standard">Standard</option>
+      <option value="nvg_sim" data-i18n="opt_nvg">Sim NVG</option>
+      <option value="thermal_sim" data-i18n="opt_thermal">Sim Thermal</option>
+    </select>
+    <select id="selLayer" aria-label="Tactical Overlay Layer">
+      <option value="none" data-i18n="lbl_ov_none">None (Sat Only)</option>
+      <option value="mobility" data-i18n="layer_mobility">Mobility / Trafficability</option>
+      <option value="geology" data-i18n="layer_geology">Geology & Pedology</option>
+      <option value="slope" data-i18n="layer_slope">Slope Grade (Deg)</option>
+      <option value="canopy" data-i18n="layer_canopy">Canopy Concealment (CHM 10m)</option>
+      <option value="hydrology" data-i18n="layer_hydrology">Hydrology / Mud / Flood</option>
+    </select>
+    <button id="btnZoom" type="button">1×</button>
+    <button id="btnGrade" type="button" data-i18n="grade_photoreal">Vision 1: Photoreal</button>
+    <button id="btnCanopy3d" type="button" class="active" data-i18n="btn_chm3d">3D CHM</button>
+    <button id="btnTrees" type="button" class="active" data-i18n="btn_trees">Trees</button>
+    <button id="btnMapToggle" type="button" class="active" data-i18n="sb_btn_map">🗺 2D Map</button>
+
+    <div style="margin-left:auto;display:flex;gap:5px;align-items:center;flex-wrap:wrap">
+      <span id="perfTag" style="font:700 10.5px ui-monospace,monospace;color:var(--green)">-- FPS</span>
+      <a href="index.html" data-i18n="lnk_back_ops" style="color:var(--cyan);text-decoration:none;font-weight:700;font-size:11px">← IBGL-OPS</a>
+      <button id="btnLancarMissaoFPS" type="button" style="background:linear-gradient(135deg,#2a8a52,#48b86e);border-color:#7ef0b0;color:#fff;font-weight:800;padding:4px 10px">🎮 INICIAR MISSÃO NO CAMPO (FPS)</button>
+      <a href="../mundo_v2/jogo.html" style="color:var(--amber);text-decoration:none;font-weight:700;font-size:11px;border:1px solid rgba(240,184,87,0.45);padding:3px 7px;border-radius:5px">← Menu do Jogo</a>
+    </div>
+  </header>
+
+  <main id="stage">
+    <div id="vpTag">IBGL-SANDBOX · 1001120</div>
+    <canvas id="glCanvas"></canvas>
+    <canvas id="hudCanvas"></canvas>
+    <div id="miniMapWrap">
+      <canvas id="mapCanvas"></canvas>
+    </div>
+    <div id="camHint" data-i18n="cam_hint_drone">Drone Recon: Drag=Gimbal · WASD=Fly · Q/E=Alt(18–240m) · Shift=Boost · Z=OpticsZoom</div>
+    <div id="coordStrip">MGRS --</div>
+  </main>
+
+  <aside id="sidePanel">
+    <div class="sec" data-i18n="sb_sec_presets">Exploration &amp; Vision Presets</div>
+    <div class="btn-row">
+      <button id="btnPreOpt3" type="button" data-i18n="sb_pre_opt3">🛰 Option 3: Pure GIS + HUD (No Trees)</button>
+      <button id="btnPreJungle" type="button" data-i18n="sb_pre_jungle">🌿 Jungle Patrol (Biome Trees + HUD)</button>
+      <button id="btnPreSavanna" type="button" data-i18n="sb_pre_savanna">🌾 Savanna Recon (Lavrado + Drone)</button>
+      <button id="btnPreTactical" type="button" data-i18n="sb_pre_tactical">🎛 Vision 2: Tactical Command</button>
+    </div>
+
+    <div class="sec" data-i18n="sb_sec_nav">Unfamiliar Terrain Navigation Drill</div>
+    <div class="btn-row">
+      <button id="btnBlindDrop" type="button" data-i18n="sb_blind_drop">🎲 Blind Drop (Random Spawn + Obj)</button>
+      <button id="btnToggleBearing" type="button" data-i18n="sb_hide_bearing">🧭 Blind Mode (Hide Bearing)</button>
+    </div>
+    <div class="kv-grid">
+      <span class="kv-k" data-i18n="sb_kv_biome">Active Biome</span><span class="kv-v" id="kvBiome">--</span>
+      <span class="kv-k" data-i18n="sb_kv_trees">Streamed Trees (J/S/P)</span><span class="kv-v" id="kvTrees">--</span>
+      <span class="kv-k" data-i18n="sb_seed">Seed:</span><span class="kv-v" id="kvSeed">4219</span>
+      <span class="kv-k" data-i18n="sb_kv_obj_mgrs">Objective MGRS</span><span class="kv-v" id="kvObjMgrs">--</span>
+      <span class="kv-k" data-i18n="sb_kv_obj_dist">Distance to Objective</span><span class="kv-v" id="kvObjDist">--</span>
+    </div>
+
+    <div class="sec" data-i18n="sec_env_wx">Weather Conditions [Simulated]</div>
+    <div class="btn-row">
+      <button type="button" data-weather="dry_clear" data-i18n="wx_clear">Clear</button>
+      <button type="button" class="active" data-weather="humid_mist" data-i18n="wx_mist">Mist</button>
+      <button type="button" data-weather="tropical_shower" data-i18n="wx_shower">Shower</button>
+      <button type="button" data-weather="heavy_squall" data-i18n="wx_squall">Squall</button>
+      <button type="button" data-weather="night_rain" data-i18n="wx_night">Night Rain</button>
+    </div>
+
+    <div class="sec" data-i18n="sec_env_solar">NOAA Solar Clock &amp; Season [Simulated]</div>
+    <label class="sl-row"><span data-i18n="lbl_local_time">Local Time</span><input id="slHour" type="range" min="0" max="23.95" step="0.05" value="8.5"><span id="vHour">08:30</span></label>
+    <label class="sl-row"><span data-i18n="lbl_season">Season</span><input id="slSeason" type="range" min="0" max="100" step="1" value="50"><span id="vSeason">Transition</span></label>
+    <label class="sl-row"><span data-i18n="lbl_exag">Exag:</span><input id="slExag" type="range" min="1.0" max="2.5" step="0.1" value="1.3"><span id="vExag">1.3×</span></label>
+
+    <div class="btn-row">
+      <button id="btnHeadlamp" type="button" data-i18n="btn_headlamp">🔦 Headlamp</button>
+      <button id="btnAudio" type="button" data-i18n="btn_audio">🔇 3D Audio</button>
+    </div>
+
+    <div class="note-box" data-i18n="sb_prov_note">Honest Mode Distinction: Real Roraima sectors use Copernicus DEM + Meta/WRI 10m CHM + Sentinel-2. Synthetic sectors are explicitly tagged SYNTHETIC for blind unknown-terrain navigation practice. Toggle Trees OFF anytime to evaluate pure Option 3 GIS terrain.</div>
+  </aside>
+</div>
+
+<div id="loader">
+  <div data-i18n="brand_sandbox">IBGL-SANDBOX · EXPLORATION</div>
+  <div id="loaderMsg" data-i18n="loader_sandbox">Loading terrain sector…</div>
+</div>
+
+<script type="module" src="playground_app.js"></script>
+</body>
+</html>

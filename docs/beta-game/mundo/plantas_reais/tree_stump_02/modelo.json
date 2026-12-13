@@ -1,0 +1,93 @@
+{
+ "id": "tree_stump_02",
+ "fonte": "Poly Haven (polyhaven.com/a/tree_stump_02)",
+ "licenca": "CC0",
+ "materiais": {
+  "tree_stump_02": {
+   "diff": "textures/tree_stump_02_diff_1k.jpg",
+   "nor": "textures/tree_stump_02_nor_gl_1k.jpg",
+   "alfa": "OPAQUE",
+   "corte": 0.5
+  }
+ },
+ "lods": [
+  {
+   "nVert": 33119,
+   "nIdx": 187035,
+   "variantes": [
+    {
+     "nome": "tree_stump_02",
+     "faixas": [
+      {
+       "material": "tree_stump_02",
+       "ini": 0,
+       "n": 187035
+      }
+     ],
+     "min": [
+      -0.7178851366043091,
+      -0.23348920047283173,
+      -0.6743079423904419
+     ],
+     "max": [
+      0.8038125038146973,
+      0.28860294818878174,
+      0.7182251811027527
+     ]
+    }
+   ]
+  },
+  {
+   "nVert": 9739,
+   "nIdx": 46755,
+   "variantes": [
+    {
+     "nome": "tree_stump_02",
+     "faixas": [
+      {
+       "material": "tree_stump_02",
+       "ini": 0,
+       "n": 46755
+      }
+     ],
+     "min": [
+      -0.7178851366043091,
+      -0.23348920047283173,
+      -0.6743079423904419
+     ],
+     "max": [
+      0.8038125038146973,
+      0.28810757398605347,
+      0.7182251811027527
+     ]
+    }
+   ]
+  },
+  {
+   "nVert": 4143,
+   "nIdx": 13179,
+   "variantes": [
+    {
+     "nome": "tree_stump_02",
+     "faixas": [
+      {
+       "material": "tree_stump_02",
+       "ini": 0,
+       "n": 13179
+      }
+     ],
+     "min": [
+      -0.7178851366043091,
+      -0.23348920047283173,
+      -0.6743079423904419
+     ],
+     "max": [
+      0.8038125038146973,
+      0.28576400876045227,
+      0.7182251811027527
+     ]
+    }
+   ]
+  }
+ ]
+}

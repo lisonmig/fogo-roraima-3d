@@ -1,0 +1,18 @@
+{
+  "id": "996608",
+  "municipio": "Bonfim",
+  "lat": 2.694524,
+  "lon": -60.181692,
+  "lado_m": 1600.0,
+  "resolucao_m": 2.0,
+  "encontrado": true,
+  "cena_id": "CBERS4A_WPM_PCA_RGB321_20241130_227_110",
+  "data_cena": "2024-11-30",
+  "cobertura_valida_pct": 100.0,
+  "nuvem_brilhante_aprox_pct": 1.2,
+  "fonte": "INPE / Brazil Data Cube — colecao CB4A-WPM-PCA-FUSED-1 (CBERS-4A WPM 2 m, dados abertos)",
+  "arquivos": {
+    "recorte_2m": "cbers_2m.png",
+    "comparacao": "comparacao_2m_996608.png"
+  }
+}

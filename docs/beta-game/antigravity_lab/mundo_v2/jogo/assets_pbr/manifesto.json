@@ -1,0 +1,67 @@
+{
+  "fonte": "Poly Haven (CC0 1.0)",
+  "modelos": {
+    "rifle": {
+      "slug": "bolt_action_rifle_7_62",
+      "licenca": "CC0",
+      "gltf": "assets_pbr/modelos/rifle/bolt_action_rifle_7_62_1k.gltf"
+    },
+    "pistol": {
+      "slug": "service_pistol",
+      "licenca": "CC0",
+      "gltf": "assets_pbr/modelos/pistol/service_pistol_1k.gltf"
+    },
+    "camera": {
+      "slug": "Camera_01",
+      "licenca": "CC0",
+      "gltf": "assets_pbr/modelos/camera/Camera_01_1k.gltf"
+    },
+    "barrel": {
+      "slug": "barrel_03",
+      "licenca": "CC0",
+      "gltf": "assets_pbr/modelos/barrel/barrel_03_1k.gltf"
+    },
+    "crate": {
+      "slug": "wooden_crate_01",
+      "licenca": "CC0",
+      "gltf": "assets_pbr/modelos/crate/wooden_crate_01_1k.gltf"
+    },
+    "ammo_box": {
+      "slug": "ammo_box",
+      "licenca": "CC0",
+      "gltf": "assets_pbr/modelos/ammo_box/ammo_box_1k.gltf"
+    }
+  },
+  "texturas": {
+    "couro": {
+      "slug": "brown_leather",
+      "licenca": "CC0",
+      "mapas": {
+        "diff": "assets_pbr/texturas/couro/diff.jpg",
+        "nor": "assets_pbr/texturas/couro/nor.jpg",
+        "arm": "assets_pbr/texturas/couro/arm.jpg",
+        "rough": "assets_pbr/texturas/couro/rough.jpg"
+      }
+    },
+    "tecido": {
+      "slug": "fabric_leather_02",
+      "licenca": "CC0",
+      "mapas": {
+        "diff": "assets_pbr/texturas/tecido/diff.jpg",
+        "nor": "assets_pbr/texturas/tecido/nor.jpg",
+        "arm": "assets_pbr/texturas/tecido/arm.jpg",
+        "rough": "assets_pbr/texturas/tecido/rough.jpg"
+      }
+    },
+    "metal_ferrugem": {
+      "slug": "rusty_painted_metal",
+      "licenca": "CC0",
+      "mapas": {
+        "diff": "assets_pbr/texturas/metal_ferrugem/diff.jpg",
+        "nor": "assets_pbr/texturas/metal_ferrugem/nor.jpg",
+        "arm": "assets_pbr/texturas/metal_ferrugem/arm.jpg",
+        "rough": "assets_pbr/texturas/metal_ferrugem/rough.jpg"
+      }
+    }
+  }
+}

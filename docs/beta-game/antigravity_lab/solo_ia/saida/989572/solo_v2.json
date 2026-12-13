@@ -1,0 +1,88 @@
+{
+  "id": "989572",
+  "municipio": "Normandia",
+  "lat": 4.138068,
+  "lon": -59.949811,
+  "cena_seca": {
+    "data": "2026-03-05",
+    "itens": [
+      "S2B_20NRK_20260305_0_L2A"
+    ]
+  },
+  "cena_umida": {
+    "data": "2026-08-12"
+  },
+  "legenda": {
+    "0": "mata",
+    "1": "lavrado",
+    "2": "vereda",
+    "3": "agua",
+    "4": "sem_dado",
+    "5": "roca_pasto",
+    "6": "solo_exposto",
+    "7": "capoeira_borda"
+  },
+  "fracoes_v1_atual": {
+    "mata": 0.0463,
+    "lavrado": 0.8711,
+    "vereda": 0.0826,
+    "agua": 0.0,
+    "sem_dado": 0.0
+  },
+  "fracoes_v2_novo": {
+    "mata": 0.0622,
+    "lavrado": 0.8677,
+    "vereda": 0.028,
+    "agua": 0.0,
+    "sem_dado": 0.0,
+    "roca_pasto": 0.0033,
+    "solo_exposto": 0.0055,
+    "capoeira_borda": 0.0333
+  },
+  "diagnostico": {
+    "fracoes_v2": {
+      "mata": 0.0622,
+      "lavrado": 0.8677,
+      "vereda": 0.028,
+      "agua": 0.0,
+      "sem_dado": 0.0,
+      "roca_pasto": 0.0033,
+      "solo_exposto": 0.0055,
+      "capoeira_borda": 0.0333
+    },
+    "zona_florestal_pct": 0.3,
+    "usou_cena_umida": true,
+    "calibracao_local": {
+      "brilho_p90_aberto": 0.1023,
+      "bsi_p85_aberto": 0.2747
+    },
+    "indices_validos": {
+      "ndvi": {
+        "p10": 0.2689,
+        "p50": 0.3504,
+        "p90": 0.6155
+      },
+      "ndmi": {
+        "p10": -0.3002,
+        "p50": -0.2117,
+        "p90": 0.0539
+      },
+      "bsi": {
+        "p10": -0.0171,
+        "p50": 0.2117,
+        "p90": 0.2815
+      },
+      "brilho": {
+        "p10": 0.0578,
+        "p50": 0.0783,
+        "p90": 0.1004
+      },
+      "q_swir": {
+        "p10": 0.5938,
+        "p50": 0.703,
+        "p90": 0.7949
+      }
+    }
+  },
+  "aviso": "ESTIMATIVA baseada em dados medidos Sentinel-2 L2A (Copernicus/AWS) + altura de dossel Meta/WRI (CC BY 4.0) + drenagem. Nao substitui levantamento de campo."
+}

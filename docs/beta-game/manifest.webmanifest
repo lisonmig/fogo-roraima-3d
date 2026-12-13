@@ -1,0 +1,31 @@
+{
+  "id": "./",
+  "name": "Guardião de Roraima (Beta)",
+  "short_name": "Guardião RR",
+  "description": "Mapa tático IBGL de planejamento de missão integrado ao FPS de mundo aberto em Roraima.",
+  "lang": "pt-BR",
+  "start_url": "./antigravity_lab/mundo_v2/jogo.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0b130f",
+  "theme_color": "#12241a",
+  "categories": [
+    "games",
+    "action"
+  ],
+  "icons": [
+    {
+      "src": "./antigravity_lab/mundo_v2/jogo/icones/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./antigravity_lab/mundo_v2/jogo/icones/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

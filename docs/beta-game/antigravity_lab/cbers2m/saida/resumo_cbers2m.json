@@ -1,0 +1,110 @@
+[
+  {
+    "id": "1001120",
+    "municipio": "São João Da Baliza",
+    "lat": 0.68987,
+    "lon": -59.877369,
+    "lado_m": 1600.0,
+    "resolucao_m": 2.0,
+    "encontrado": true,
+    "cena_id": "CBERS4A_WPM_PCA_RGB321_20260817_226_112",
+    "data_cena": "2026-08-17",
+    "cobertura_valida_pct": 100.0,
+    "nuvem_brilhante_aprox_pct": 0.0,
+    "fonte": "INPE / Brazil Data Cube — colecao CB4A-WPM-PCA-FUSED-1 (CBERS-4A WPM 2 m, dados abertos)",
+    "arquivos": {
+      "recorte_2m": "cbers_2m.png",
+      "comparacao": "comparacao_2m_1001120.png"
+    }
+  },
+  {
+    "id": "1013596",
+    "municipio": "Caracaraí",
+    "lat": 1.91007,
+    "lon": -61.359077,
+    "lado_m": 1600.0,
+    "resolucao_m": 2.0,
+    "encontrado": true,
+    "cena_id": "CBERS4A_WPM_PCA_RGB321_20250731_228_111",
+    "data_cena": "2025-07-31",
+    "cobertura_valida_pct": 100.0,
+    "nuvem_brilhante_aprox_pct": 0.0,
+    "fonte": "INPE / Brazil Data Cube — colecao CB4A-WPM-PCA-FUSED-1 (CBERS-4A WPM 2 m, dados abertos)",
+    "arquivos": {
+      "recorte_2m": "cbers_2m.png",
+      "comparacao": "comparacao_2m_1013596.png"
+    }
+  },
+  {
+    "id": "989572",
+    "municipio": "Normandia",
+    "lat": 4.138068,
+    "lon": -59.949811,
+    "lado_m": 1600.0,
+    "resolucao_m": 2.0,
+    "encontrado": true,
+    "cena_id": "CBERS4A_WPM_PCA_RGB321_20240929_227_108",
+    "data_cena": "2024-09-29",
+    "cobertura_valida_pct": 100.0,
+    "nuvem_brilhante_aprox_pct": 0.0,
+    "fonte": "INPE / Brazil Data Cube — colecao CB4A-WPM-PCA-FUSED-1 (CBERS-4A WPM 2 m, dados abertos)",
+    "arquivos": {
+      "recorte_2m": "cbers_2m.png",
+      "comparacao": "comparacao_2m_989572.png"
+    }
+  },
+  {
+    "id": "996608",
+    "municipio": "Bonfim",
+    "lat": 2.694524,
+    "lon": -60.181692,
+    "lado_m": 1600.0,
+    "resolucao_m": 2.0,
+    "encontrado": true,
+    "cena_id": "CBERS4A_WPM_PCA_RGB321_20241130_227_110",
+    "data_cena": "2024-11-30",
+    "cobertura_valida_pct": 100.0,
+    "nuvem_brilhante_aprox_pct": 1.2,
+    "fonte": "INPE / Brazil Data Cube — colecao CB4A-WPM-PCA-FUSED-1 (CBERS-4A WPM 2 m, dados abertos)",
+    "arquivos": {
+      "recorte_2m": "cbers_2m.png",
+      "comparacao": "comparacao_2m_996608.png"
+    }
+  },
+  {
+    "id": "boa_vista",
+    "municipio": "Boa Vista (1o voo - partida)",
+    "lat": 2.8235,
+    "lon": -60.6758,
+    "lado_m": 1600.0,
+    "resolucao_m": 2.0,
+    "encontrado": true,
+    "cena_id": "CBERS4A_WPM_PCA_RGB321_20241130_227_110",
+    "data_cena": "2024-11-30",
+    "cobertura_valida_pct": 100.0,
+    "nuvem_brilhante_aprox_pct": 2.8,
+    "fonte": "INPE / Brazil Data Cube — colecao CB4A-WPM-PCA-FUSED-1 (CBERS-4A WPM 2 m, dados abertos)",
+    "arquivos": {
+      "recorte_2m": "cbers_2m.png",
+      "comparacao": "comparacao_2m_boa_vista.png"
+    }
+  },
+  {
+    "id": "tepequem",
+    "municipio": "Amajari / Serra do Tepequem (1o voo - destino)",
+    "lat": 3.771,
+    "lon": -61.716,
+    "lado_m": 1600.0,
+    "resolucao_m": 2.0,
+    "encontrado": true,
+    "cena_id": "CBERS4A_WPM_PCA_RGB321_20231014_229_108",
+    "data_cena": "2023-10-14",
+    "cobertura_valida_pct": 100.0,
+    "nuvem_brilhante_aprox_pct": 14.2,
+    "fonte": "INPE / Brazil Data Cube — colecao CB4A-WPM-PCA-FUSED-1 (CBERS-4A WPM 2 m, dados abertos)",
+    "arquivos": {
+      "recorte_2m": "cbers_2m.png",
+      "comparacao": "comparacao_2m_tepequem.png"
+    }
+  }
+]

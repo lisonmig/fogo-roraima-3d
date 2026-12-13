@@ -1,0 +1,18 @@
+{
+  "id": "1013596",
+  "municipio": "Caracaraí",
+  "lat": 1.91007,
+  "lon": -61.359077,
+  "lado_m": 1600.0,
+  "resolucao_m": 2.0,
+  "encontrado": true,
+  "cena_id": "CBERS4A_WPM_PCA_RGB321_20250731_228_111",
+  "data_cena": "2025-07-31",
+  "cobertura_valida_pct": 100.0,
+  "nuvem_brilhante_aprox_pct": 0.0,
+  "fonte": "INPE / Brazil Data Cube — colecao CB4A-WPM-PCA-FUSED-1 (CBERS-4A WPM 2 m, dados abertos)",
+  "arquivos": {
+    "recorte_2m": "cbers_2m.png",
+    "comparacao": "comparacao_2m_1013596.png"
+  }
+}

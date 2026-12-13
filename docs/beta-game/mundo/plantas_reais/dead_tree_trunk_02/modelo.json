@@ -1,0 +1,93 @@
+{
+ "id": "dead_tree_trunk_02",
+ "fonte": "Poly Haven (polyhaven.com/a/dead_tree_trunk_02)",
+ "licenca": "CC0",
+ "materiais": {
+  "dead_tree_trunk_02": {
+   "diff": "textures/dead_tree_trunk_02_diff_1k.jpg",
+   "nor": "textures/dead_tree_trunk_02_nor_gl_1k.jpg",
+   "alfa": "OPAQUE",
+   "corte": 0.5
+  }
+ },
+ "lods": [
+  {
+   "nVert": 46112,
+   "nIdx": 249384,
+   "variantes": [
+    {
+     "nome": "dead_tree_trunk_02",
+     "faixas": [
+      {
+       "material": "dead_tree_trunk_02",
+       "ini": 0,
+       "n": 249384
+      }
+     ],
+     "min": [
+      -1.9244168996810913,
+      -0.3283522427082062,
+      -0.500821590423584
+     ],
+     "max": [
+      2.1269466876983643,
+      0.7267211079597473,
+      0.5553070902824402
+     ]
+    }
+   ]
+  },
+  {
+   "nVert": 14940,
+   "nIdx": 62346,
+   "variantes": [
+    {
+     "nome": "dead_tree_trunk_02",
+     "faixas": [
+      {
+       "material": "dead_tree_trunk_02",
+       "ini": 0,
+       "n": 62346
+      }
+     ],
+     "min": [
+      -1.9227439165115356,
+      -0.3283522427082062,
+      -0.49890759587287903
+     ],
+     "max": [
+      2.12766432762146,
+      0.7267211079597473,
+      0.5514399409294128
+     ]
+    }
+   ]
+  },
+  {
+   "nVert": 10011,
+   "nIdx": 32772,
+   "variantes": [
+    {
+     "nome": "dead_tree_trunk_02",
+     "faixas": [
+      {
+       "material": "dead_tree_trunk_02",
+       "ini": 0,
+       "n": 32772
+      }
+     ],
+     "min": [
+      -1.9227439165115356,
+      -0.3283522427082062,
+      -0.49890759587287903
+     ],
+     "max": [
+      2.1248886585235596,
+      0.7267211079597473,
+      0.5493095517158508
+     ]
+    }
+   ]
+  }
+ ]
+}

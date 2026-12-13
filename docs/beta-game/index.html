@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#12241a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Guardião RR">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" href="./antigravity_lab/mundo_v2/jogo/icones/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./antigravity_lab/mundo_v2/jogo/icones/icon-180.png">
+  <title>Beta Game · Guardião de Roraima (Android &amp; iOS)</title>
+  <style>
+    :root {
+      --bg: #0b130f;
+      --card: #121e17;
+      --borda: rgba(114, 198, 142, 0.28);
+      --ouro: #f0b95b;
+      --verde: #5be38c;
+      --texto: #eef4ef;
+      --suave: #9eb3a4;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #183022 0%, #09100c 68%);
+      color: var(--texto);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      padding: max(20px, env(safe-area-inset-top)) 14px max(36px, env(safe-area-inset-bottom));
+    }
+    .wrap {
+      max-width: 920px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .hero {
+      background: var(--card);
+      border: 1px solid var(--borda);
+      border-radius: 18px;
+      padding: 20px;
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      flex-wrap: wrap;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+    }
+    .hero img {
+      width: 84px;
+      height: 84px;
+      border-radius: 20px;
+      border: 2px solid var(--ouro);
+      flex: none;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: var(--ouro);
+      background: rgba(240, 185, 91, 0.12);
+      border: 1px solid rgba(240, 185, 91, 0.4);
+      padding: 3px 10px;
+      border-radius: 99px;
+      margin-bottom: 6px;
+    }
+    h1 { margin: 0 0 6px; font-size: 25px; }
+    p { margin: 0; color: var(--suave); line-height: 1.5; font-size: 14px; }
+    .aviso-inapp {
+      display: none;
+      background: rgba(240, 185, 91, 0.16);
+      border: 1px solid var(--ouro);
+      color: #ffe8ba;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(265px, 1fr));
+      gap: 14px;
+    }
+    .cartao {
+      background: var(--card);
+      border: 1px solid var(--borda);
+      border-radius: 16px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+    .cartao.destaque {
+      border-color: rgba(240, 185, 91, 0.65);
+      box-shadow: 0 0 0 1px rgba(240, 185, 91, 0.22);
+    }
+    .cartao h2 { margin: 0; font-size: 18px; color: var(--ouro); }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--texto);
+      font: 700 14px inherit;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .btn:hover { border-color: var(--ouro); }
+    .btn-destaque {
+      background: linear-gradient(135deg, #d8962e, #f0b95b);
+      color: #161b12;
+      border: none;
+    }
+    .btn-verde {
+      background: linear-gradient(135deg, #277848, #44b56a);
+      color: #fff;
+      border: none;
+    }
+    .status {
+      font-size: 12.5px;
+      padding: 9px 11px;
+      border-radius: 8px;
+      background: rgba(91, 227, 140, 0.1);
+      border: 1px solid rgba(91, 227, 140, 0.3);
+      color: #d6f5e0;
+    }
+    ol, ul {
+      margin: 0;
+      padding-left: 18px;
+      color: var(--suave);
+      font-size: 13px;
+      line-height: 1.65;
+    }
+    details.sec-extra {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 12.5px;
+      color: var(--suave);
+    }
+    details.sec-extra summary {
+      cursor: pointer;
+      color: var(--texto);
+      font-weight: 600;
+    }
+    .rodape {
+      text-align: center;
+      font-size: 12px;
+      color: var(--suave);
+      padding-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="hero">
+      <img src="./antigravity_lab/mundo_v2/jogo/icones/icon-192.png" alt="Ícone Guardião de Roraima">
+      <div style="flex:1;min-width:220px">
+        <span class="badge">BETA GAME · ANDROID &amp; iOS</span>
+        <h1>Guardião de Roraima</h1>
+        <p>Planeje a missão no mapa 3D/2D <strong>IBGL</strong> (relevo, solos, estradas e clima de Roraima) e jogue o FPS em primeira pessoa com controles touch direto no celular ou tablet.</p>
+      </div>
+    </section>
+
+    <div id="avisoInApp" class="aviso-inapp">
+      Você abriu este link dentro de um aplicativo (WhatsApp/Instagram). Para instalar fácil no celular, toque no menu (<strong>⋮</strong> ou <strong>⋯</strong>) e escolha <strong>"Abrir no Chrome"</strong> (Android) ou <strong>"Abrir no Safari"</strong> (iPhone/iPad).
+    </div>
+
+    <div class="grid">
+      <article id="cardAndroid" class="cartao destaque">
+        <h2>📲 1. Instalar no Android (Prioridade)</h2>
+        <p>Instale com 1 toque pelo Chrome ou Edge do Android sem ativar fontes desconhecidas. Abre em tela cheia e salva recursos para jogar offline.</p>
+        <div id="statusPwa" class="status">Preparando instalador rápido para Android…</div>
+        <button id="btnInstalar" type="button" class="btn btn-destaque">📲 Instalar no Android (1 toque)</button>
+        <a href="./antigravity_lab/mundo_v2/jogo.html" class="btn btn-verde">▶ Jogar Agora</a>
+        <a href="./antigravity_lab/ibgl/index.html?origem=jogo" class="btn">🗺 Planejar Missão (Mapa IBGL)</a>
+        <ol>
+          <li>Se o navegador pedir confirmação, toque em <strong>Instalar</strong>.</li>
+          <li>Se o botão não abrir o aviso automático, toque em <strong>⋮ → Instalar aplicativo</strong> (ou <em>Adicionar à tela inicial</em>).</li>
+        </ol>
+      </article>
+
+      <article id="cardIOS" class="cartao">
+        <h2>🍎 2. Instalar no iPhone / iPad (iOS)</h2>
+        <p>No iOS, o aplicativo é instalado direto pelo <strong>Safari</strong> em 3 toques, sem App Store e em tela cheia.</p>
+        <div id="statusIos" class="status">Compatível com Safari no iPhone e iPad (iOS 15+).</div>
+        <ol>
+          <li>Abra esta página no navegador <strong>Safari</strong>.</li>
+          <li>Toque no botão <strong>Compartilhar (⬆)</strong> na barra inferior/superior.</li>
+          <li>Escolha <strong>"Adicionar à Tela de Início"</strong> e confirme em <strong>Adicionar</strong>.</li>
+        </ol>
+        <a href="./antigravity_lab/mundo_v2/jogo.html" class="btn">▶ Abrir no Safari Agora</a>
+      </article>
+
+      <article class="cartao">
+        <h2>🎮 3. Controles no Celular</h2>
+        <ul>
+          <li><strong>Planejar Missão:</strong> Abra o <em>Mapa IBGL</em>, defina rota/clima/horário e toque em <strong>Iniciar Missão no Campo (FPS)</strong>.</li>
+          <li><strong>Andar / Correr:</strong> Joystick esquerdo virtual (empurre até a borda para correr).</li>
+          <li><strong>Olhar / Mirar:</strong> Deslize o dedo na tela livre.</li>
+          <li><strong>Ações:</strong> Botões de Atirar/Foto, Mira (Luneta), Zoom <code>+</code>/<code>−</code>, Pular, Agachar, Recarregar e Lanterna.</li>
+        </ul>
+      </article>
+    </div>
+
+    
+
+    <div class="rodape">
+      Modelos 3D &amp; Texturas PBR: Poly Haven (CC0) · Dossel: Meta/WRI 10 m (CC BY 4.0) · Relevo: Copernicus DEM
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var ua = navigator.userAgent || '';
+      var isAndroid = /Android/i.test(ua);
+      var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      var isInApp = /FBAN|FBAV|Instagram|WhatsApp|Line|MicroMessenger|wv\)/i.test(ua);
+      var isStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches) || window.navigator.standalone === true;
+
+      if (isInApp) {
+        document.getElementById('avisoInApp').style.display = 'block';
+      }
+      if (isIOS && !isAndroid) {
+        document.getElementById('cardAndroid').classList.remove('destaque');
+        document.getElementById('cardIOS').classList.add('destaque');
+      }
+
+      var promptEvt = null;
+      var stPwa = document.getElementById('statusPwa');
+      var btnInstalar = document.getElementById('btnInstalar');
+
+      if (isStandalone) {
+        stPwa.textContent = 'App já está instalado neste aparelho! Toque em "▶ Jogar Agora".';
+      }
+
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').then(function () {
+          if (!promptEvt && !isStandalone) {
+            stPwa.textContent = isIOS
+              ? 'No iPhone/iPad use o cartão "Instalar no iPhone / iPad (iOS)" ao lado pelo Safari.'
+              : 'Pronto! No Chrome do Android toque no botão abaixo ou em ⋮ → Instalar aplicativo.';
+          }
+        }).catch(function () {
+          stPwa.textContent = 'Abra via HTTPS para ativar a instalação offline no celular.';
+        });
+      }
+
+      window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault();
+        promptEvt = e;
+        stPwa.textContent = 'Instalador pronto! Toque em "Instalar no Android (1 toque)" para adicionar à tela inicial.';
+      });
+
+      btnInstalar.addEventListener('click', function () {
+        if (promptEvt) {
+          promptEvt.prompt();
+          promptEvt.userChoice.then(function (res) {
+            stPwa.textContent = res && res.outcome === 'accepted'
+              ? 'Aplicativo instalado! Procure o ícone "Guardião RR" na sua tela inicial.'
+              : 'Instalação cancelada. Você pode tentar novamente quando quiser.';
+            promptEvt = null;
+          });
+        } else if (isIOS) {
+          stPwa.textContent = 'No iPhone/iPad (Safari): toque em Compartilhar (⬆) → "Adicionar à Tela de Início".';
+        } else {
+          stPwa.textContent = 'No Chrome do Android: toque no menu (⋮) no canto superior direito → "Instalar aplicativo".';
+        }
+      });
+
+    })();
+  </script>
+</body>
+</html>

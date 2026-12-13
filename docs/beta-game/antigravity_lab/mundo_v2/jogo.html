@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#12241a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Guardião RR">
+  <link rel="manifest" href="../../manifest.webmanifest">
+  <link rel="icon" type="image/png" href="jogo/icones/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="jogo/icones/icon-180.png">
+  <title>Guardião de Roraima — FPS Mundo Aberto Amazônia &amp; Lavrado</title>
+  <link rel="stylesheet" href="jogo/jogo.css">
+</head>
+<body>
+  <!-- Canvas 2D sobreposto para pós-efeitos cinematográficos: gotas de chuva, arco-íris, DoF, respingo de lama/água e mira da câmera -->
+  <canvas id="camOverlay" aria-hidden="true"></canvas>
+
+  <!-- Tela de Carregamento -->
+  <div id="telaCarga">
+    <div class="carga-painel">
+      <div class="carga-marca">TERRITÓRIO RORAIMA · SETOR DE 2 KM² (EXPANSÍVEL)</div>
+      <h1>GUARDIÃO DE RORAIMA</h1>
+      <p id="cargaSubtitulo">Inicializando motor WebGL2, relevo real, estratos amazônicos e fauna…</p>
+      <div class="carga-barra-wrap">
+        <div id="cargaBarra" class="carga-barra"></div>
+      </div>
+      <div class="carga-rodape">
+        <span id="cargaEtapa">Preparando ambiente…</span>
+        <span id="cargaProgresso">0%</span>
+      </div>
+      <div class="carga-dicas">
+        <strong>Controles rápidos:</strong>
+        <span>WASD</span> Mover · <span>Shift</span> Correr · <span>C</span> Agachar · <span>Espaço</span> Pular/Escalar/Nadar ·
+        <span>Mouse</span> Mirar/Atirar · <span>Botão Dir.</span> Mira/Zoom · <span>1–4</span> Equipamentos ·
+        <span>I/Tab</span> Inventário · <span>M</span> Mapa 3D · <span>P</span> Modo Foto · <span>V</span> Câmera Aérea · <span>Esc</span> Pausa
+      </div>
+    </div>
+  </div>
+
+  <!-- Menu Inicial -->
+  <div id="menuInicial" class="oculto" role="dialog" aria-label="Menu Inicial">
+    <div class="menu-cartao">
+      <div class="menu-topo">
+        <span class="badge-br">BRASIL · AMAZÔNIA &amp; LAVRADO DE RORAIMA</span>
+        <h1>GUARDIÃO DE RORAIMA</h1>
+        <p class="menu-desc">Sobrevivência tática, ação em primeira pessoa e ecossistema vivo em território real de Roraima (2 km² de alta densidade com expansão progressiva).</p>
+      </div>
+
+      <div class="menu-grade">
+        <div class="menu-col">
+          <button id="btnContinuar" class="btn-primario" type="button" disabled>▶ Continuar Jogo Salvo</button>
+          <button id="btnNovoJogo" class="btn-destaque" type="button">🌿 Iniciar Nova Missão</button>
+          <button id="btnPlanejarIBGL" class="btn-primario" type="button">🗺 Planejar Missão (Mapa IBGL)</button>
+          <button id="btnReconIBGL" class="btn-sec" type="button">🧭 Reconhecimento 3D (IBGL-Sandbox)</button>
+          <button id="btnCarregarMenu" class="btn-sec" type="button">💾 Carregar / Importar Save</button>
+          <button id="btnCoopMenu" class="btn-sec" type="button">🤝 Multijogador Cooperativo</button>
+          <button id="btnConfigMenu" class="btn-sec" type="button">⚙ Configurações Gráficas &amp; Controles</button>
+          <button id="btnGuiaMenu" class="btn-sec" type="button">🐆 Guia de Fauna &amp; Arsenal</button>
+          <button id="btnBaixarAndroid" class="btn-sec" type="button">📱 Instalar no Android / iOS</button>
+        </div>
+
+        <div class="menu-col menu-opcoes-inicio">
+          <label class="campo">
+            <span>Modo de Jogo</span>
+            <select id="selModoInicio">
+              <option value="campanha">🎬 Campanha Cinematográfica (5 Atos)</option>
+              <option value="sobrevivencia">🔥 Sobrevivência Extrema</option>
+              <option value="exploracao">🧭 Exploração Livre</option>
+              <option value="resgate">🚁 Missões de Resgate</option>
+              <option value="protecao">🌳 Proteção Ambiental</option>
+              <option value="fotografia">📷 Fotografia de Fauna</option>
+              <option value="combate">🎯 Combate Tático (Sombra-RR)</option>
+              <option value="cooperativo">🤝 Cooperativo (Parceiro / Abas)</option>
+            </select>
+          </label>
+
+          <label class="campo">
+            <span>Setor do Mapa de Roraima (2 km² ativos)</span>
+            <select id="selRegiaoInicio">
+              <option value="1013596">Transição Amazônia · Lavrado · Igarapés (1013596)</option>
+              <option value="1001120">Floresta Amazônica Densa (1001120)</option>
+              <option value="996608">Lavrado &amp; Veredas de Buriti (996608)</option>
+              <option value="989572">Fronteira Norte &amp; Serras (989572)</option>
+            </select>
+          </label>
+
+          <label class="campo">
+            <span>Dificuldade</span>
+            <select id="selDifInicio">
+              <option value="facil">Fácil (Explorador)</option>
+              <option value="normal" selected>Normal (Guardião)</option>
+              <option value="dificil">Difícil (Operações Especiais)</option>
+              <option value="sobrevivente">Sobrevivente (Realista)</option>
+            </select>
+          </label>
+
+          <label class="campo">
+            <span>Clima Inicial</span>
+            <select id="selClimaInicio">
+              <option value="dinamico" selected>Dinâmico (Ciclo Tropical Natural)</option>
+              <option value="limpo">Sol de Lavrado (Céu Limpo)</option>
+              <option value="chuva_tropical">Chuva Tropical Intensa</option>
+              <option value="tempestade">Tempestade com Raios e Trovões</option>
+            </select>
+          </label>
+
+          <div class="ficha-setor" id="fichaSetor">
+            Setor 1013596 · 2 km² jogáveis (expansível até 16 km²) · Estratos florestais, rios, savana e fauna autônoma.
+          </div>
+          <div class="plano-ibgl-box oculto" id="resumoPlanoIBGL">
+            <div class="plano-ibgl-cab">
+              <strong>🗺 Plano Tático IBGL Carregado</strong>
+              <button type="button" id="btnLimparPlanoIBGL" class="btn-peq">Limpar</button>
+            </div>
+            <div id="txtPlanoIBGL"></div>
+          </div>
+          <div class="creditos-menu">
+            Modelos 3D &amp; Texturas PBR: Poly Haven (CC0) · Dossel: Meta/WRI 10m (CC BY 4.0) · Relevo: Copernicus DEM
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HUD Minimalista e Personalizável -->
+  <div id="hud" class="oculto">
+    <!-- Topo Esquerdo: Relógio, Clima, Temp, Umidade, Bioma -->
+    <div id="hudTopoEsq" class="hud-bloco">
+      <div class="hud-linha-topo">
+        <span id="hudRelogio">09:30</span>
+        <span id="hudClima">☀ Limpo</span>
+        <span id="hudTemp">31°C · 74% UR</span>
+      </div>
+      <div class="hud-sub">
+        <span id="hudBioma">Transição Mata/Lavrado</span>
+        <span id="hudFps">60 FPS</span>
+      </div>
+    </div>
+
+    <!-- Topo Centro: Bússola + Objetivo Atual -->
+    <div id="hudTopoCentro">
+      <div id="hudBussola" class="hud-bloco">
+        <div id="bussolaFita">N · · · NE · · · L · · · SE · · · S · · · SO · · · O · · · NO · · · N</div>
+        <div id="bussolaMarcador">▲</div>
+      </div>
+      <div id="hudObjetivo" class="hud-bloco">
+        <div class="obj-titulo" id="objTitulo">Missão Ativa</div>
+        <div class="obj-desc" id="objDesc">Carregando objetivo…</div>
+        <div class="obj-prog" id="objProg"></div>
+      </div>
+    </div>
+
+    <!-- Topo Direito: Mini-radar + Patente/XP + Modo -->
+    <div id="hudTopoDir" class="hud-bloco">
+      <canvas id="miniMapa" width="136" height="136"></canvas>
+      <div class="hud-xp">
+        <span id="hudPatente">Patente: Recruta</span>
+        <span id="hudModoTag">Campanha</span>
+      </div>
+    </div>
+
+    <!-- Centro: Mira dinâmica + Alerta de Interação + Notificação -->
+    <div id="mira" aria-hidden="true">
+      <span class="mira-traco m-c"></span>
+      <span class="mira-traco m-b"></span>
+      <span class="mira-traco m-e"></span>
+      <span class="mira-traco m-d"></span>
+      <span class="mira-ponto"></span>
+    </div>
+    <div id="danoDirecao" aria-hidden="true"></div>
+    <div id="promptInteracao" class="oculto">[E] Interagir</div>
+    <div id="avisoJogo" class="oculto"></div>
+    <div id="avisoBorda" class="oculto">⚠ Limite do setor de 2 km² — Retorne à área de operação ou use o Mapa 3D para expandir/migrar de setor</div>
+
+    <!-- Caixa de Diálogo Cinematográfico -->
+    <div id="caixaDialogo" class="oculto">
+      <div class="dlg-emissor" id="dlgEmissor">Base Boa Vista</div>
+      <div class="dlg-texto" id="dlgTexto"></div>
+    </div>
+
+    <!-- Base Esquerda: Indicadores Vitais e Estado do Corpo -->
+    <div id="hudBaseEsq" class="hud-bloco">
+      <div class="stat-linha">
+        <span class="stat-ico">❤</span>
+        <div class="stat-barra"><div id="barVida" class="fill vida"></div></div>
+        <span id="txtVida" class="stat-num">100</span>
+      </div>
+      <div class="stat-linha">
+        <span class="stat-ico">⚡</span>
+        <div class="stat-barra"><div id="barEstamina" class="fill estamina"></div></div>
+        <span id="txtEstamina" class="stat-num">100</span>
+      </div>
+      <div class="stat-linha">
+        <span class="stat-ico">💧</span>
+        <div class="stat-barra"><div id="barAgua" class="fill agua"></div></div>
+        <span id="txtAgua" class="stat-num">100</span>
+      </div>
+      <div id="barOxWrap" class="stat-linha oculto">
+        <span class="stat-ico">🫧</span>
+        <div class="stat-barra"><div id="barOx" class="fill ox"></div></div>
+        <span id="txtOx" class="stat-num">100</span>
+      </div>
+      <div class="estado-tags">
+        <span id="tagPostura">Em pé</span>
+        <span id="tagRoupa">Seco</span>
+        <span id="tagLanterna">Lanterna: OFF</span>
+      </div>
+    </div>
+
+    <!-- Base Direita: Arma / Ferramenta + Slots 1..4 -->
+    <div id="hudBaseDir" class="hud-bloco">
+      <div class="arma-info">
+        <span id="armaNome">Carabina Curupira-X7</span>
+        <span id="armaMunicao">30 / 120</span>
+      </div>
+      <div class="slots-barra" id="slotsBarra">
+        <button type="button" class="slot ativo" data-slot="0">1 · Curupira-X7</button>
+        <button type="button" class="slot" data-slot="1">2 · Onça-12 🔒</button>
+        <button type="button" class="slot" data-slot="2">3 · Tupã-Bio</button>
+        <button type="button" class="slot" data-slot="3">4 · Arara-Pro</button>
+      </div>
+      <div class="hud-atalhos">
+        <button type="button" id="btnHudInv" title="Inventário (I)">🎒 Mochila [I]</button>
+        <button type="button" id="btnHudMapa" title="Mapa 3D (M)">🗺 Mapa 3D [M]</button>
+        <button type="button" id="btnHudFoto" title="Modo Foto (P)">📷 Foto [P]</button>
+        <button type="button" id="btnHudAereo" title="Câmera Aérea (V)">🦅 Aérea [V]</button>
+        <button type="button" id="btnHudPausa" title="Pausa (Esc)">⏸ Menu [Esc]</button>
+      </div>
+    </div>
+
+    <!-- Controles Touch para Android / Tablet -->
+    <div id="controlesTouch" class="oculto" aria-label="Controles Touch Android">
+      <div id="joyBase" role="slider" aria-label="Joystick de Movimento">
+        <div id="joyKnob"></div>
+      </div>
+      <div class="touch-pad-dir">
+        <div class="touch-linha-aux">
+          <button type="button" id="btnTouchZoomMenos" class="btn-touch peq" title="Menos Zoom">−</button>
+          <button type="button" id="btnTouchZoomMais" class="btn-touch peq" title="Mais Zoom">+</button>
+          <button type="button" id="btnTouchRecarregar" class="btn-touch peq" title="Recarregar">↻ R</button>
+          <button type="button" id="btnTouchLanterna" class="btn-touch peq" title="Lanterna">🔦</button>
+        </div>
+        <div class="touch-linha-prin">
+          <button type="button" id="btnTouchAgachar" class="btn-touch med">⬇</button>
+          <button type="button" id="btnTouchPular" class="btn-touch med">⬆</button>
+          <button type="button" id="btnTouchMirar" class="btn-touch med">🔭 MIRA</button>
+          <button type="button" id="btnTouchAtirar" class="btn-touch fogo">🎯 ATIRAR</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HUD do Modo Foto e Câmera Aérea Livre -->
+  <div id="hudFoto" class="oculto hud-bloco">
+    <div class="foto-cab">
+      <strong id="hudFotoTitulo">📷 MODO FOTO CINEMATOGRÁFICO</strong>
+      <button type="button" id="btnFechaModoFoto" class="btn-peq">Voltar ao Jogo [P/V]</button>
+    </div>
+    <div class="foto-controles">
+      <label>Filtro:
+        <select id="selFiltroFoto">
+          <option value="nenhum">Natural (ACES)</option>
+          <option value="cinema">Cinema Amazônico</option>
+          <option value="dourado">Hora Dourada</option>
+          <option value="pb">Preto &amp; Branco</option>
+        </select>
+      </label>
+      <label>Profundidade (DoF): <input id="rngDofFoto" type="range" min="0" max="100" value="35"></label>
+      <label>Grade 3×3: <input id="chkGradeFoto" type="checkbox" checked></label>
+      <button type="button" id="btnCapturarPNG" class="btn-destaque">📸 Salvar Foto PNG</button>
+    </div>
+  </div>
+  <div id="gradeFoto" class="oculto" aria-hidden="true"></div>
+
+  <!-- Menu de Pausa -->
+  <div id="menuPausa" class="modal oculto" role="dialog" aria-label="Pausa">
+    <div class="modal-cartao modal-estreito">
+      <h2>PAUSA — GUARDIÃO DE RORAIMA</h2>
+      <div class="pausa-lista">
+        <button type="button" id="btnRetomar" class="btn-primario">▶ Retomar Jogo</button>
+        <button type="button" id="btnPausaIBGL" class="btn-sec">🗺 Planejamento de Missão (IBGL)</button>
+        <button type="button" id="btnPausaSalvar" class="btn-sec">💾 Salvar / Carregar Progresso</button>
+        <button type="button" id="btnPausaConfig" class="btn-sec">⚙ Gráficos, Áudio e Controles</button>
+        <button type="button" id="btnPausaClima" class="btn-sec">🌦 Alternar Clima / Hora (Teste)</button>
+        <button type="button" id="btnPausaGuia" class="btn-sec">🐆 Guia de Fauna &amp; Desbloqueios</button>
+        <button type="button" id="btnPausaCoop" class="btn-sec">🤝 Painel Cooperativo</button>
+        <button type="button" id="btnVoltarMenu" class="btn-perigo">🏠 Voltar ao Menu Inicial</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Inventário e Fabricação -->
+  <div id="modalInventario" class="modal oculto" role="dialog" aria-label="Inventário">
+    <div class="modal-cartao">
+      <div class="modal-cab">
+        <h2>🎒 Mochila de Campo &amp; Fabricação</h2>
+        <button type="button" class="btn-fechar" data-fecha="modalInventario">✕</button>
+      </div>
+      <div class="inv-grid">
+        <div>
+          <h3>Recursos Coletados</h3>
+          <div id="listaInventario" class="lista-cards"></div>
+          <h3 style="margin-top:12px">🎨 Skin Tática (Uniforme &amp; Couro)</h3>
+          <div id="listaSkinsInv" class="lista-cards"></div>
+        </div>
+        <div>
+          <h3>Fabricação Rápida (Sobrevivência)</h3>
+          <div id="listaCrafting" class="lista-cards"></div>
+          <h3 style="margin-top:12px">Desbloqueios &amp; Progressão</h3>
+          <div id="listaDesbloqueios" class="lista-cards"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Mapa Tático 3D -->
+  <div id="modalMapa3D" class="modal oculto" role="dialog" aria-label="Mapa Tático 3D">
+    <div class="modal-cartao modal-largo">
+      <div class="modal-cab">
+        <h2>🗺 Mapa Tático 3D de Roraima (Arraste para Girar · Scroll para Zoom · Clique para Marcar)</h2>
+        <button type="button" class="btn-fechar" data-fecha="modalMapa3D">✕</button>
+      </div>
+      <div class="mapa3d-wrap">
+        <canvas id="canvasMapa3D" width="760" height="440"></canvas>
+        <div class="mapa3d-lateral">
+          <div id="mapa3dInfo" class="bloco-info"></div>
+          <div class="mapa3d-acoes">
+            <button type="button" id="btnTeleporteMarcador" class="btn-sec">🚁 Viagem Rápida ao Marcador</button>
+            <button type="button" id="btnExpandirSetor" class="btn-sec">🧭 Trocar / Expandir Setor 2 km²</button>
+          </div>
+          <div class="mapa3d-legenda">
+            <span><i style="background:#59e88a"></i> Jogador</span>
+            <span><i style="background:#55c2ff"></i> Aliado Co-op</span>
+            <span><i style="background:#ffd447"></i> Objetivo / Resgate</span>
+            <span><i style="background:#ff5449"></i> Acampamento Sombra-RR</span>
+            <span><i style="background:#d67cff"></i> Fauna Avistada</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Configurações Gráficas, Clima, HUD e Controles -->
+  <div id="modalConfig" class="modal oculto" role="dialog" aria-label="Configurações">
+    <div class="modal-cartao">
+      <div class="modal-cab">
+        <h2>⚙ Configurações Gráficas Avançadas &amp; Sistema</h2>
+        <button type="button" class="btn-fechar" data-fecha="modalConfig">✕</button>
+      </div>
+      <div class="cfg-grid">
+        <label class="campo">
+          <span>Qualidade Gráfica Geral</span>
+          <select id="cfgQualidade">
+            <option value="1">Desempenho (Nível 1 · LOD Compacto)</option>
+            <option value="2">Alta (Nível 2 · Equilibrado)</option>
+            <option value="3" selected>Ultra Cinematográfica (Nível 3 · Denso)</option>
+          </select>
+        </label>
+        <label class="campo">
+          <span>Escala de Resolução (Supersampling)</span>
+          <select id="cfgEscala">
+            <option value="0.65">65% (Máximo FPS)</option>
+            <option value="0.80">80% (Suave)</option>
+            <option value="1.0" selected>100% (Nativo)</option>
+            <option value="1.2">120% (Ultra Nítido)</option>
+          </select>
+        </label>
+        <label class="campo">
+          <span>Iluminação Global / Ray-Light Dinâmico</span>
+          <select id="cfgGi">
+            <option value="alto" selected>Completo (Pupila + Feixes + Reflexos)</option>
+            <option value="medio">Médio (Sem God Rays)</option>
+          </select>
+        </label>
+        <label class="campo">
+          <span>Profundidade de Campo (DoF) &amp; Gotas na Lente</span>
+          <select id="cfgPos">
+            <option value="1" selected>Ativados</option>
+            <option value="0">Desativados</option>
+          </select>
+        </label>
+        <label class="campo">
+          <span>Sensibilidade do Mouse (<span id="lblSens">1.0</span>x)</span>
+          <input id="cfgSens" type="range" min="0.3" max="2.5" step="0.1" value="1.0">
+        </label>
+        <label class="campo">
+          <span>Volume do Áudio 3D (<span id="lblVol">80</span>%)</span>
+          <input id="cfgVol" type="range" min="0" max="100" step="5" value="80">
+        </label>
+        <label class="campo">
+          <span>Velocidade do Ciclo Dia/Noite</span>
+          <select id="cfgTempoVel">
+            <option value="0">Pausado</option>
+            <option value="1">1× (Realista)</option>
+            <option value="12" selected>12× (Dinâmico)</option>
+            <option value="60">60× (Rápido)</option>
+          </select>
+        </label>
+        <label class="campo">
+          <span>Estilo do HUD</span>
+          <select id="cfgHud">
+            <option value="completo" selected>Padrão Tático</option>
+            <option value="minimalista">Minimalista (Cinema)</option>
+            <option value="oculto">Oculto (Imersão Total)</option>
+          </select>
+        </label>
+        <label class="campo">
+          <span>🎨 Skin Tática (Uniforme &amp; Couro)</span>
+          <select id="cfgSkin">
+            <option value="selva" selected>Selva Amazônica (Camuflagem BR)</option>
+            <option value="lavrado">Lavrado Seco (Roraima)</option>
+            <option value="noturno">Operações Noturnas (Carbono)</option>
+            <option value="classico">Guardião Clássico (Oliva &amp; Couro)</option>
+          </select>
+        </label>
+        <label class="campo">
+          <span>Controles Touch (Android / Tablet)</span>
+          <select id="cfgTouch">
+            <option value="auto" selected>Automático (Celular/Tablet)</option>
+            <option value="on">Sempre Visível</option>
+            <option value="off">Desligado</option>
+          </select>
+        </label>
+      </div>
+      <div class="cfg-rodape">
+        <button type="button" id="btnAplicarCfg" class="btn-primario">✓ Aplicar e Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Salvar / Carregar -->
+  <div id="modalSave" class="modal oculto" role="dialog" aria-label="Salvar e Carregar">
+    <div class="modal-cartao">
+      <div class="modal-cab">
+        <h2>💾 Sistema de Salvamento</h2>
+        <button type="button" class="btn-fechar" data-fecha="modalSave">✕</button>
+      </div>
+      <div id="listaSlotsSave" class="lista-cards"></div>
+      <div class="save-io">
+        <button type="button" id="btnExportarSave" class="btn-sec">⬇ Exportar Save (.json)</button>
+        <label class="btn-sec btn-upload">
+          ⬆ Importar Save (.json)
+          <input id="inpImportarSave" type="file" accept=".json,application/json" hidden>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Guia de Fauna & Álbum -->
+  <div id="modalFauna" class="modal oculto" role="dialog" aria-label="Guia de Fauna">
+    <div class="modal-cartao modal-largo">
+      <div class="modal-cab">
+        <h2>🐆 Guia Ecológico de Roraima &amp; Álbum Fotográfico</h2>
+        <button type="button" class="btn-fechar" data-fecha="modalFauna">✕</button>
+      </div>
+      <div id="conteudoFauna" class="fauna-grid"></div>
+    </div>
+  </div>
+
+  <!-- Modal Cooperativo -->
+  <div id="modalCoop" class="modal oculto" role="dialog" aria-label="Cooperativo">
+    <div class="modal-cartao modal-estreito">
+      <div class="modal-cab">
+        <h2>🤝 Modo Cooperativo</h2>
+        <button type="button" class="btn-fechar" data-fecha="modalCoop">✕</button>
+      </div>
+      <p class="coop-desc">Ative um parceiro Guardião em tempo real. Abra outra aba do navegador neste mesmo endereço para sincronizar 2 jogadores via <code>BroadcastChannel</code>, ou use o Parceiro IA tático acompanhando você pelo mapa.</p>
+      <label class="campo">
+        <span>Nome do Jogador</span>
+        <input id="inpNomeCoop" type="text" value="Guardião-01" maxlength="20">
+      </label>
+      <label class="campo">
+        <span>Canal da Sessão</span>
+        <input id="inpSalaCoop" type="text" value="roraima-alfa" maxlength="24">
+      </label>
+      <div class="coop-status" id="statusCoop">Status: Solo (Parceiro desligado)</div>
+      <div class="pausa-lista" style="margin-top:10px">
+        <button type="button" id="btnAtivarParceiroIA" class="btn-primario">🤖 Ativar Parceiro IA Tático</button>
+        <button type="button" id="btnAbrirAbaCoop" class="btn-sec">🌐 Abrir 2ª Aba Cooperativa Local</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Instalar / Baixar App Android -->
+  <div id="modalAndroid" class="modal oculto" role="dialog" aria-label="Aplicativo Android">
+    <div class="modal-cartao modal-estreito">
+      <div class="modal-cab">
+        <h2>📱 App Android &amp; Site</h2>
+        <button type="button" class="btn-fechar" data-fecha="modalAndroid">✕</button>
+      </div>
+      <p class="coop-desc">Instale o <strong>Guardião de Roraima (Mapa IBGL + Jogo FPS)</strong> diretamente no celular/tablet Android ou abra a página de download do site:</p>
+      <div id="statusPWA" class="plano-ibgl-box" style="margin-bottom:10px">Pronto para instalar no Chrome/Edge do Android (PWA offline com controles touch).</div>
+      <div class="pausa-lista">
+        <button type="button" id="btnInstalarPWA" class="btn-destaque">📲 Instalar App no Celular Agora</button>
+        <button type="button" id="btnTelaCheiaAndroid" class="btn-primario">⛶ Entrar em Tela Cheia (Paisagem)</button>
+        <a class="btn-sec" href="../../index.html" style="text-align:center;text-decoration:none;display:block">🌐 Página de Instalação (Android &amp; iOS)</a>
+        <a id="lnkBaixarAPK" class="btn-sec" href="jogo/android_apk/GuardiaoDeRoraima.apk" download style="text-align:center;text-decoration:none;display:block;font-size:12px;opacity:0.85">📦 Baixar APK Capacitor (Opcional)</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts base do motor existente -->
+  <script src="../../nucleo/modelo.js"></script>
+  <script src="../../nucleo/avanco.js"></script>
+  <script src="entrada.js"></script>
+  <script src="blocos.js"></script>
+  <script src="sintetico.js"></script>
+  <script src="campo.js"></script>
+  <script src="geo.js"></script>
+  <!-- Motor e módulos do jogo FPS -->
+  <script type="module" src="jogo/motor_jogo.js"></script>
+</body>
+</html>
