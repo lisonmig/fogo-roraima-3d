@@ -1,5 +1,5 @@
 /* sw.js — Service Worker isolado do Beta Game (/beta-game/) */
-const CACHE_NAME = 'guardiao-rr-beta-v2';
+const CACHE_NAME = 'guardiao-rr-beta-v3';
 
 const SHELL_URLS = [
   './',

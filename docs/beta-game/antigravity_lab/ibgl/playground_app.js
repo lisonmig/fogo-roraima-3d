@@ -12,6 +12,7 @@ import { createOpticsHud } from './optics_hud.js';
 import { loadRealSector, generateSyntheticTerrain } from './terrain_synth.js';
 import { GEO_UNITS, buildGeologyGrid } from './geology.js';
 import { TRAFFIC_CLASS, computeTrafficabilityGrid } from './mobility.js';
+import { isMobileDevice, attachIbglTouchControls } from './mobile_touch.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -55,6 +56,15 @@ async function main() {
   let treeStreamer = null;
   let groundLoco = null;
   let loadSeq = 0;
+  const mobileMode = isMobileDevice();
+  let touchCtl = null;
+  let touchManual = null;
+  function updateTouchPadVisibility() {
+    if (!touchCtl) return;
+    const vis = touchManual !== null ? touchManual : (mobileMode && sb.camMode !== 'orbital');
+    touchCtl.setTouchPadVisible(vis);
+    $('btnMobileTouch')?.classList.toggle('active', vis);
+  }
 
   const sb = {
     source: 'real:1001120',
@@ -69,7 +79,7 @@ async function main() {
     zoom: 1,
     showCanopy3D: true,
     showTrees: true,
-    showMap: true,
+    showMap: !(mobileMode && window.innerHeight <= 460),
     vertExag: 1.3,
     lastPos: { x: -240, z: 220 },
     lastTargetHit: null,
@@ -339,6 +349,7 @@ async function main() {
       orbitalCam.tz = tz;
     }
     treeStreamer.invalidate();
+    updateTouchPadVisibility();
     syncDynamicText();
   }
 
@@ -472,39 +483,88 @@ async function main() {
   });
   window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
 
-  let drag3d = null;
-  glCanvas.addEventListener('contextmenu', (e) => e.preventDefault());
-  glCanvas.addEventListener('pointerdown', (e) => {
-    drag3d = { id: e.pointerId, x: e.clientX, y: e.clientY, pan: e.button === 2 || e.shiftKey };
-    glCanvas.setPointerCapture(e.pointerId);
-  });
-  glCanvas.addEventListener('pointermove', (e) => {
-    if (!drag3d || e.pointerId !== drag3d.id) return;
-    const dx = e.clientX - drag3d.x, dy = e.clientY - drag3d.y;
-    drag3d.x = e.clientX; drag3d.y = e.clientY;
-    const sens = sb.zoom === 8 ? 0.25 : sb.zoom === 4 ? 0.5 : 1.0;
-
-    if (sb.camMode === 'ground') {
-      groundLoco.state.yaw -= dx * 0.004 * sens;
-      groundLoco.state.pitch = clamp(groundLoco.state.pitch - dy * 0.0035 * sens, -1.4, 1.3);
-    } else if (sb.camMode === 'drone') {
-      droneCam.yaw -= dx * 0.0045 * sens;
-      droneCam.pitch = clamp(droneCam.pitch - dy * 0.004 * sens, -1.45, 0.45);
-    } else if (drag3d.pan) {
+  let pinchAccum = 0;
+  touchCtl = attachIbglTouchControls({
+    glCanvas,
+    touchPadEl: $('ibglTouchPad'),
+    joyBaseEl: $('ibglJoyBase'),
+    joyKnobEl: $('ibglJoyKnob'),
+    btnUpEl: $('ibglBtnUp'),
+    btnDownEl: $('ibglBtnDown'),
+    btnZoomEl: $('ibglBtnZoom'),
+    btnBoostEl: $('ibglBtnBoost'),
+    onLook(dx, dy) {
+      const sens = sb.zoom === 8 ? 0.25 : sb.zoom === 4 ? 0.5 : 1.0;
+      if (sb.camMode === 'ground') {
+        groundLoco.state.yaw -= dx * 0.004 * sens;
+        groundLoco.state.pitch = clamp(groundLoco.state.pitch - dy * 0.0035 * sens, -1.4, 1.3);
+      } else if (sb.camMode === 'drone') {
+        droneCam.yaw -= dx * 0.0045 * sens;
+        droneCam.pitch = clamp(droneCam.pitch - dy * 0.004 * sens, -1.45, 0.45);
+      } else {
+        orbitalCam.yaw -= dx * 0.005 * sens;
+        orbitalCam.pitch = clamp(orbitalCam.pitch - dy * 0.0045 * sens, -1.48, -0.10);
+      }
+    },
+    onPan(dx, dy) {
+      if (sb.camMode !== 'orbital') return;
       const sy = Math.sin(orbitalCam.yaw), cy = Math.cos(orbitalCam.yaw);
       const scale = orbitalCam.dist * 0.0014;
       orbitalCam.tx = clamp(orbitalCam.tx - (cy * dx - sy * dy) * scale, -field.half, field.half);
       orbitalCam.tz = clamp(orbitalCam.tz - (-sy * dx - cy * dy) * scale, -field.half, field.half);
+    },
+    onPinch(ddist, ratio) {
+      if (sb.camMode === 'orbital') {
+        orbitalCam.dist = clamp(orbitalCam.dist / clamp(ratio, 0.75, 1.35), 55, 5200);
+      } else if (sb.camMode === 'drone') {
+        droneCam.agl = clamp(droneCam.agl - ddist * 0.35, 18, 240);
+      } else {
+        pinchAccum += ddist;
+        if (pinchAccum > 38) {
+          sb.zoom = sb.zoom === 1 ? 4 : 8;
+          pinchAccum = 0;
+          syncDynamicText();
+        } else if (pinchAccum < -38) {
+          sb.zoom = sb.zoom === 8 ? 4 : 1;
+          pinchAccum = 0;
+          syncDynamicText();
+        }
+      }
+    },
+    onZoomToggle() { $('btnZoom').click(); }
+  });
+  updateTouchPadVisibility();
+  window.addEventListener('blur', () => {
+    for (const k in keys) keys[k] = false;
+  });
+
+  // Mobile Side Panel Drawer & Touch Pad Toggle
+  const sideEl = $('sidePanel');
+  const backdropEl = $('drawerBackdrop');
+  function closeMobileDrawer() {
+    sideEl?.classList.remove('drawer-open');
+    backdropEl?.classList.remove('open');
+    $('btnMobilePanel')?.classList.remove('active');
+  }
+  $('btnMobilePanel')?.addEventListener('click', () => {
+    const opening = !sideEl?.classList.contains('drawer-open');
+    if (opening) {
+      sideEl?.classList.add('drawer-open');
+      backdropEl?.classList.add('open');
+      $('btnMobilePanel')?.classList.add('active');
     } else {
-      orbitalCam.yaw -= dx * 0.005 * sens;
-      orbitalCam.pitch = clamp(orbitalCam.pitch - dy * 0.0045 * sens, -1.48, -0.10);
+      closeMobileDrawer();
     }
   });
-  glCanvas.addEventListener('pointerup', () => { drag3d = null; });
-  glCanvas.addEventListener('pointercancel', () => { drag3d = null; });
-  window.addEventListener('blur', () => {
-    drag3d = null;
-    for (const k in keys) keys[k] = false;
+  $('btnMobileTouch')?.addEventListener('click', () => {
+    touchManual = !touchCtl.isTouchPadVisible();
+    updateTouchPadVisibility();
+  });
+  $('btnSideClose')?.addEventListener('click', closeMobileDrawer);
+  backdropEl?.addEventListener('click', closeMobileDrawer);
+  window.addEventListener('resize', () => {
+    renderer.resize();
+    opticsHud.resize();
   });
   glCanvas.addEventListener('wheel', (e) => {
     e.preventDefault();
@@ -532,6 +592,7 @@ async function main() {
       groundLoco.teleport(clear.x, clear.z, 1.7, groundLoco.state.yaw, -0.04);
     }
     treeStreamer.invalidate();
+    updateTouchPadVisibility();
     syncDynamicText();
   });
 
@@ -546,19 +607,21 @@ async function main() {
 
     env.step(dt);
 
-    const fwd = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0);
-    const right = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
-    const upIn = (keys.e ? 1 : 0) - (keys.q ? 1 : 0);
+    const tAxes = touchCtl ? touchCtl.getAxes() : { fwd: 0, right: 0, up: 0, boost: false };
+    const fwd = clamp((keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0) + tAxes.fwd, -1, 1);
+    const right = clamp((keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0) + tAxes.right, -1, 1);
+    const upIn = clamp((keys.e ? 1 : 0) - (keys.q ? 1 : 0) + tAxes.up, -1, 1);
+    const boost = Boolean(keys.shift || tAxes.boost);
     if (sb.camMode === 'ground') {
-      groundLoco.step(dt, { forward: fwd, right, up: 0, run: Boolean(keys.shift) }, env.state);
+      groundLoco.step(dt, { forward: fwd, right, up: 0, run: boost }, env.state);
     } else if (sb.camMode === 'drone') {
-      const spd = (keys.shift ? 85 : 34) * dt;
+      const spd = (boost ? 85 : 34) * dt;
       const sy = Math.sin(droneCam.yaw), cy = Math.cos(droneCam.yaw);
       droneCam.x = clamp(droneCam.x + (-sy * fwd + cy * right) * spd, -field.half + 20, field.half - 20);
       droneCam.z = clamp(droneCam.z + (-cy * fwd - sy * right) * spd, -field.half + 20, field.half - 20);
       if (upIn !== 0) droneCam.agl = clamp(droneCam.agl + upIn * 36 * dt, 18, 240);
     } else if (fwd !== 0 || right !== 0) {
-      const spd = orbitalCam.dist * 0.55 * dt * (keys.shift ? 2.0 : 1.0);
+      const spd = orbitalCam.dist * 0.55 * dt * (boost ? 2.0 : 1.0);
       const sy = Math.sin(orbitalCam.yaw), cy = Math.cos(orbitalCam.yaw);
       orbitalCam.tx = clamp(orbitalCam.tx + (-sy * fwd + cy * right) * spd, -field.half, field.half);
       orbitalCam.tz = clamp(orbitalCam.tz + (-cy * fwd - sy * right) * spd, -field.half, field.half);

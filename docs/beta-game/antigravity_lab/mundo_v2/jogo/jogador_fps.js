@@ -153,6 +153,11 @@ export function criaJogadorFPS(ctx) {
       st.mirando = false;
     });
 
+    var ultTouchMs = 0;
+    window.addEventListener('touchstart', function () {
+      ultTouchMs = performance.now();
+    }, { passive: true });
+
     if (!canvas) return;
     canvas.addEventListener('wheel', function (e) {
       if (!st.mirando) return;
@@ -161,6 +166,7 @@ export function criaJogadorFPS(ctx) {
       st.zoomExtra = clamp(st.zoomExtra + passo, 0.5, 2.5);
     }, { passive: false });
     canvas.addEventListener('mousedown', function (e) {
+      if (performance.now() - ultTouchMs < 700) return;
       if (e.button === 0) {
         arrastando = true;
         ultMouse.x = e.clientX;
@@ -177,6 +183,7 @@ export function criaJogadorFPS(ctx) {
     canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
     window.addEventListener('mousemove', function (e) {
+      if (performance.now() - ultTouchMs < 700) return;
       var locked = document.pointerLockElement === canvas;
       if (!locked && !arrastando) return;
       var dx = locked ? (e.movementX || 0) : (e.clientX - ultMouse.x);
@@ -453,5 +460,117 @@ export function criaJogadorFPS(ctx) {
     defineAcaoTouch: defineAcaoTouch,
     giraCameraDelta: giraCameraDelta,
     ajustaZoom: ajustaZoom
+  };
+}
+
+/**
+ * Roteador multi-toque puro que separa dedos independentes pelo identifier:
+ * - Joystick (mover), Câmera livre (mirar/olhar), Gatilho (atirar + arraste opcional) e Pulo.
+ */
+export function criaRoteadorMultiTouch(cb) {
+  cb = cb || {};
+  var joyId = null, lookId = null, fireId = null, jumpId = null;
+  var lookPos = { x: 0, y: 0 };
+  var firePos = { x: 0, y: 0 };
+
+  function iniciaJoy(id, x, y) {
+    if (joyId !== null) return false;
+    joyId = id;
+    if (cb.aoMoverJoy) cb.aoMoverJoy(x, y);
+    return true;
+  }
+
+  function iniciaLook(id, x, y) {
+    if (id === joyId || id === fireId || id === jumpId || lookId !== null) return false;
+    lookId = id;
+    lookPos.x = x;
+    lookPos.y = y;
+    return true;
+  }
+
+  function iniciaFogo(id, x, y) {
+    if (id === joyId || id === lookId || id === jumpId || fireId !== null) return false;
+    fireId = id;
+    firePos.x = x;
+    firePos.y = y;
+    if (cb.aoIniciarFogo) cb.aoIniciarFogo();
+    return true;
+  }
+
+  function iniciaPulo(id) {
+    if (id === joyId || id === lookId || id === fireId || jumpId !== null) return false;
+    jumpId = id;
+    if (cb.aoPular) cb.aoPular(true);
+    return true;
+  }
+
+  function move(id, x, y) {
+    if (id === joyId) {
+      if (cb.aoMoverJoy) cb.aoMoverJoy(x, y);
+      return true;
+    }
+    if (id === lookId) {
+      if (cb.aoGirarCamera) cb.aoGirarCamera(x - lookPos.x, y - lookPos.y);
+      lookPos.x = x;
+      lookPos.y = y;
+      return true;
+    }
+    if (id === fireId) {
+      var dx = x - firePos.x;
+      var dy = y - firePos.y;
+      firePos.x = x;
+      firePos.y = y;
+      if (lookId === null && cb.aoGirarCamera && (dx !== 0 || dy !== 0)) {
+        cb.aoGirarCamera(dx, dy);
+      }
+      return true;
+    }
+    return id === jumpId;
+  }
+
+  function termina(id) {
+    var mudou = false;
+    if (id === joyId) {
+      joyId = null;
+      if (cb.aoSoltarJoy) cb.aoSoltarJoy();
+      mudou = true;
+    }
+    if (id === lookId) {
+      lookId = null;
+      mudou = true;
+    }
+    if (id === fireId) {
+      fireId = null;
+      if (cb.aoPararFogo) cb.aoPararFogo();
+      mudou = true;
+    }
+    if (id === jumpId) {
+      jumpId = null;
+      if (cb.aoPular) cb.aoPular(false);
+      mudou = true;
+    }
+    return mudou;
+  }
+
+  function limpaTudo() {
+    if (joyId !== null) { joyId = null; if (cb.aoSoltarJoy) cb.aoSoltarJoy(); }
+    lookId = null;
+    if (fireId !== null) { fireId = null; if (cb.aoPararFogo) cb.aoPararFogo(); }
+    if (jumpId !== null) { jumpId = null; if (cb.aoPular) cb.aoPular(false); }
+  }
+
+  function estado() {
+    return { joyId: joyId, lookId: lookId, fireId: fireId, jumpId: jumpId };
+  }
+
+  return {
+    iniciaJoy: iniciaJoy,
+    iniciaLook: iniciaLook,
+    iniciaFogo: iniciaFogo,
+    iniciaPulo: iniciaPulo,
+    move: move,
+    termina: termina,
+    limpaTudo: limpaTudo,
+    estado: estado
   };
 }

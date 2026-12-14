@@ -1,6 +1,7 @@
 /* ibgl/tactical_map.js — Synchronized 2D Topographic/Tactical Map + Dual-Mode Subsurface/LOS/Route Profile Canvas */
 
 import { GEO_UNITS } from './geology.js';
+import { isMobileDevice } from './mobile_touch.js';
 
 export function createTacticalMap2D(canvas) {
   const ctx = canvas.getContext('2d');
@@ -47,7 +48,7 @@ export function createTacticalMap2D(canvas) {
 
   function resize() {
     const rect = canvas.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, isMobileDevice() ? 1.25 : 2);
     const w = Math.max(100, Math.round(rect.width * dpr));
     const h = Math.max(100, Math.round(rect.height * dpr));
     if (canvas.width !== w || canvas.height !== h) {
@@ -300,7 +301,7 @@ export function createProfileCanvas(canvas) {
 
   function draw({ mode, transect, losResult, route, t = null }) {
     const rect = canvas.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, isMobileDevice() ? 1.25 : 2);
     const w = Math.max(200, Math.round(rect.width * dpr));
     const h = Math.max(80, Math.round(rect.height * dpr));
     if (canvas.width !== w || canvas.height !== h) {

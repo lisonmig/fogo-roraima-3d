@@ -39,7 +39,7 @@ import { criaAncoras } from '../gl/ancoras.js';
 import { criaPos } from '../gl/pos.js';
 
 import { criaClimaDinamico, ESTADOS_CLIMA } from './clima_dinamico.js';
-import { criaJogadorFPS, RAIO_SETOR_2KM2 } from './jogador_fps.js';
+import { criaJogadorFPS, criaRoteadorMultiTouch, RAIO_SETOR_2KM2 } from './jogador_fps.js';
 import { criaCorpoArmas3D } from './corpo_armas_3d.js';
 import { criaCombateIA } from './combate_ia.js';
 import { criaFaunaEcossistema } from './fauna_ecossistema.js';
@@ -542,6 +542,25 @@ async function iniciaJogo() {
     }
   }
 
+  var rtTouch = null;
+  var ultTouchBtnMs = 0;
+
+  function ligaBotaoMultiTouch(el, fn) {
+    if (!el || typeof fn !== 'function') return;
+    el.addEventListener('touchstart', function (e) {
+      if (editandoLayout) return;
+      ultTouchBtnMs = performance.now();
+      e.preventDefault();
+      e.stopPropagation();
+      fn(e);
+    }, { passive: false });
+    el.addEventListener('click', function (e) {
+      if (editandoLayout) return;
+      if (performance.now() - ultTouchBtnMs < 500) return;
+      fn(e);
+    });
+  }
+
   function alternaPausa() {
     if (estadoApp === 'menu') return;
     var aberto = ui.algumModalAberto();
@@ -550,6 +569,7 @@ async function iniciaJogo() {
       estadoApp = 'jogando';
       tentaPointerLock();
     } else {
+      if (rtTouch) rtTouch.limpaTudo();
       estadoApp = 'pausa';
       ui.abreModal('menuPausa');
     }
@@ -757,15 +777,15 @@ async function iniciaJogo() {
     if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(function () {});
   };
 
-  // Botões da HUD, Ações Rápidas, Tempo do Fogo e Pausa
-  if ($('promptInteracao')) $('promptInteracao').onclick = executaInteracao;
-  if ($('btnRapidoCantil')) $('btnRapidoCantil').onclick = function () { usaItemComAnimacao('agua_pura'); };
-  if ($('btnRapidoKit')) $('btnRapidoKit').onclick = function () { usaItemComAnimacao('kit_medico'); };
-  if ($('btnEspecialFogo')) $('btnEspecialFogo').onclick = disparaEspecialFogo;
-  if ($('btnTrocaTecnicaFogo')) $('btnTrocaTecnicaFogo').onclick = alternaTecnicaFogo;
-  if ($('btnPainelTempoFogo')) $('btnPainelTempoFogo').onclick = function () {
+  // Botões da HUD, Ações Rápidas, Tempo do Fogo e Pausa (suporte multi-toque)
+  ligaBotaoMultiTouch($('promptInteracao'), executaInteracao);
+  ligaBotaoMultiTouch($('btnRapidoCantil'), function () { usaItemComAnimacao('agua_pura'); });
+  ligaBotaoMultiTouch($('btnRapidoKit'), function () { usaItemComAnimacao('kit_medico'); });
+  ligaBotaoMultiTouch($('btnEspecialFogo'), disparaEspecialFogo);
+  ligaBotaoMultiTouch($('btnTrocaTecnicaFogo'), alternaTecnicaFogo);
+  ligaBotaoMultiTouch($('btnPainelTempoFogo'), function () {
     if ($('painelTempoFogo')) $('painelTempoFogo').classList.toggle('oculto');
-  };
+  });
   if ($('btnFechaTempoFogo')) $('btnFechaTempoFogo').onclick = function () {
     if ($('painelTempoFogo')) $('painelTempoFogo').classList.add('oculto');
   };
@@ -803,7 +823,7 @@ async function iniciaJogo() {
   if ($('btnHudAereo')) $('btnHudAereo').onclick = function () { var on = jogador.alternaCameraAerea(); $('hudFoto').classList.toggle('oculto', !on); };
   if ($('btnHudPausa')) $('btnHudPausa').onclick = alternaPausa;
   document.querySelectorAll('#slotsBarra .slot').forEach(function (btn) {
-    btn.onclick = function () { corpoArmas.selecionaSlot(parseInt(btn.dataset.slot, 10)); };
+    ligaBotaoMultiTouch(btn, function () { corpoArmas.selecionaSlot(parseInt(btn.dataset.slot, 10)); });
   });
 
   if ($('btnRetomar')) $('btnRetomar').onclick = alternaPausa;
@@ -1040,133 +1060,176 @@ async function iniciaJogo() {
 
   (function ligaControlesTouch() {
     var joyBase = $('joyBase'), joyKnob = $('joyKnob');
-    var joyTouchId = null, lookTouchId = null, lookUlt = { x: 0, y: 0 }, tiroInt = null;
+    var btnAtirar = $('btnTouchAtirar');
+    var btnPular = $('btnTouchPular');
+    var tiroInt = null;
 
-    if (joyBase && joyKnob) {
-      function atualizaJoy(clientX, clientY) {
-        var r = joyBase.getBoundingClientRect();
-        var cx = r.left + r.width * 0.5, cy = r.top + r.height * 0.5;
-        var dx = clientX - cx, dy = clientY - cy;
-        var maxR = 46;
-        var dist = Math.hypot(dx, dy);
-        if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; dist = maxR; }
-        joyKnob.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px)';
-        jogador.defineMovimentoTouch(dx / maxR, -dy / maxR, (dist / maxR) > 0.78);
+    function atualizaJoyPorCoord(clientX, clientY) {
+      if (!joyBase || !joyKnob) return;
+      var r = joyBase.getBoundingClientRect();
+      var cx = r.left + r.width * 0.5, cy = r.top + r.height * 0.5;
+      var dx = clientX - cx, dy = clientY - cy;
+      var maxR = Math.max(32, r.width * 0.40);
+      var dist = Math.hypot(dx, dy);
+      if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; dist = maxR; }
+      joyKnob.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px)';
+      jogador.defineMovimentoTouch(dx / maxR, -dy / maxR, (dist / maxR) > 0.78);
+    }
+
+    function soltaJoyVisual() {
+      if (joyKnob) joyKnob.style.transform = 'translate(0px,0px)';
+      jogador.defineMovimentoTouch(0, 0, false);
+    }
+
+    function comecaAutoTiro() {
+      disparaOuFotografa();
+      if (!tiroInt) tiroInt = setInterval(disparaOuFotografa, 150);
+      if (btnAtirar) btnAtirar.classList.add('ativo');
+    }
+
+    function paraAutoTiro() {
+      if (tiroInt) { clearInterval(tiroInt); tiroInt = null; }
+      if (btnAtirar) btnAtirar.classList.remove('ativo');
+    }
+
+    rtTouch = criaRoteadorMultiTouch({
+      aoMoverJoy: atualizaJoyPorCoord,
+      aoSoltarJoy: soltaJoyVisual,
+      aoGirarCamera: function (dx, dy) {
+        if (estadoApp === 'jogando' && !ui.algumModalAberto() && !editandoLayout) {
+          jogador.giraCameraDelta(dx, dy);
+        }
+      },
+      aoIniciarFogo: comecaAutoTiro,
+      aoPararFogo: paraAutoTiro,
+      aoPular: function (ativo) {
+        jogador.defineAcaoTouch('pular', ativo);
+        if (btnPular) btnPular.classList.toggle('ativo', !!ativo);
       }
-      function soltaJoy() {
-        joyTouchId = null;
-        joyKnob.style.transform = 'translate(0px,0px)';
-        jogador.defineMovimentoTouch(0, 0, false);
-      }
+    });
+
+    if (joyBase) {
       joyBase.addEventListener('touchstart', function (e) {
-        if (joyTouchId !== null) return;
-        var t = e.changedTouches[0];
-        if (!t) return;
-        joyTouchId = t.identifier;
-        atualizaJoy(t.clientX, t.clientY);
-        e.preventDefault();
-      }, { passive: false });
-      window.addEventListener('touchmove', function (e) {
+        if (editandoLayout) return;
+        ultTouchBtnMs = performance.now();
         for (var i = 0; i < e.changedTouches.length; i++) {
           var t = e.changedTouches[i];
-          if (t.identifier === joyTouchId) {
-            atualizaJoy(t.clientX, t.clientY);
-          } else if (t.identifier === lookTouchId && estadoApp === 'jogando' && !ui.algumModalAberto()) {
-            jogador.giraCameraDelta(t.clientX - lookUlt.x, t.clientY - lookUlt.y);
-            lookUlt.x = t.clientX; lookUlt.y = t.clientY;
+          if (rtTouch.iniciaJoy(t.identifier, t.clientX, t.clientY)) {
+            e.preventDefault();
+            e.stopPropagation();
+            break;
           }
         }
       }, { passive: false });
-      window.addEventListener('touchend', function (e) {
-        for (var i = 0; i < e.changedTouches.length; i++) {
-          var t = e.changedTouches[i];
-          if (t.identifier === joyTouchId) soltaJoy();
-          if (t.identifier === lookTouchId) lookTouchId = null;
-        }
-      });
-      window.addEventListener('touchcancel', function (e) {
-        for (var i = 0; i < e.changedTouches.length; i++) {
-          var t = e.changedTouches[i];
-          if (t.identifier === joyTouchId) soltaJoy();
-          if (t.identifier === lookTouchId) lookTouchId = null;
-        }
-      });
     }
 
     canvas.addEventListener('touchstart', function (e) {
-      if (estadoApp !== 'jogando' || ui.algumModalAberto()) return;
-      if (lookTouchId !== null) return;
-      var t = e.changedTouches[0];
-      if (!t) return;
-      lookTouchId = t.identifier;
-      lookUlt.x = t.clientX; lookUlt.y = t.clientY;
-    }, { passive: true });
+      if (estadoApp !== 'jogando' || ui.algumModalAberto() || editandoLayout) return;
+      for (var i = 0; i < e.changedTouches.length; i++) {
+        var t = e.changedTouches[i];
+        if (rtTouch.iniciaLook(t.identifier, t.clientX, t.clientY)) {
+          e.preventDefault();
+        }
+      }
+    }, { passive: false });
 
-    var btnAtirar = $('btnTouchAtirar');
     if (btnAtirar) {
-      var comecaTiro = function (e) {
+      btnAtirar.addEventListener('touchstart', function (e) {
+        if (editandoLayout) return;
+        ultTouchBtnMs = performance.now();
         e.preventDefault();
-        disparaOuFotografa();
-        if (!tiroInt) tiroInt = setInterval(disparaOuFotografa, 150);
-      };
-      var paraTiro = function () {
-        if (tiroInt) { clearInterval(tiroInt); tiroInt = null; }
-      };
-      btnAtirar.addEventListener('touchstart', comecaTiro, { passive: false });
-      btnAtirar.addEventListener('touchend', paraTiro);
-      btnAtirar.addEventListener('touchcancel', paraTiro);
-      btnAtirar.addEventListener('mousedown', comecaTiro);
-      window.addEventListener('mouseup', paraTiro);
-    }
-
-    var btnMirar = $('btnTouchMirar');
-    if (btnMirar) {
-      btnMirar.addEventListener('click', function () {
-        var novo = !jogador.estado.mirando;
-        jogador.defineAcaoTouch('mirar', novo);
-        btnMirar.classList.toggle('ativo', novo);
+        e.stopPropagation();
+        for (var i = 0; i < e.changedTouches.length; i++) {
+          var t = e.changedTouches[i];
+          if (rtTouch.iniciaFogo(t.identifier, t.clientX, t.clientY)) break;
+        }
+      }, { passive: false });
+      btnAtirar.addEventListener('mousedown', function (e) {
+        if (editandoLayout || (performance.now() - ultTouchBtnMs < 600)) return;
+        e.preventDefault();
+        comecaAutoTiro();
+      });
+      window.addEventListener('mouseup', function () {
+        if (rtTouch.estado().fireId === null) paraAutoTiro();
       });
     }
-    if ($('btnTouchZoomMais')) $('btnTouchZoomMais').addEventListener('click', function () {
+
+    if (btnPular) {
+      btnPular.addEventListener('touchstart', function (e) {
+        if (editandoLayout) return;
+        ultTouchBtnMs = performance.now();
+        e.preventDefault();
+        e.stopPropagation();
+        for (var i = 0; i < e.changedTouches.length; i++) {
+          if (rtTouch.iniciaPulo(e.changedTouches[i].identifier)) break;
+        }
+      }, { passive: false });
+      btnPular.addEventListener('mousedown', function () {
+        if (editandoLayout || (performance.now() - ultTouchBtnMs < 600)) return;
+        jogador.defineAcaoTouch('pular', true);
+      });
+      btnPular.addEventListener('mouseup', function () {
+        if (rtTouch.estado().jumpId === null) jogador.defineAcaoTouch('pular', false);
+      });
+    }
+
+    window.addEventListener('touchmove', function (e) {
+      if (editandoLayout) return;
+      var moveu = false;
+      for (var i = 0; i < e.changedTouches.length; i++) {
+        var t = e.changedTouches[i];
+        if (rtTouch.move(t.identifier, t.clientX, t.clientY)) moveu = true;
+      }
+      if (moveu && estadoApp === 'jogando' && !ui.algumModalAberto()) {
+        e.preventDefault();
+      }
+    }, { passive: false });
+
+    function encerraToques(e) {
+      for (var i = 0; i < e.changedTouches.length; i++) {
+        rtTouch.termina(e.changedTouches[i].identifier);
+      }
+    }
+    window.addEventListener('touchend', encerraToques, { passive: true });
+    window.addEventListener('touchcancel', encerraToques, { passive: true });
+    window.addEventListener('blur', function () { rtTouch.limpaTudo(); });
+
+    var btnMirar = $('btnTouchMirar');
+    ligaBotaoMultiTouch(btnMirar, function () {
+      var novo = !jogador.estado.mirando;
+      jogador.defineAcaoTouch('mirar', novo);
+      if (btnMirar) btnMirar.classList.toggle('ativo', novo);
+    });
+    ligaBotaoMultiTouch($('btnTouchZoomMais'), function () {
       if (!jogador.estado.mirando) {
         jogador.defineAcaoTouch('mirar', true);
         if (btnMirar) btnMirar.classList.add('ativo');
       }
       jogador.ajustaZoom(0.28);
     });
-    if ($('btnTouchZoomMenos')) $('btnTouchZoomMenos').addEventListener('click', function () {
+    ligaBotaoMultiTouch($('btnTouchZoomMenos'), function () {
       if (!jogador.estado.mirando) {
         jogador.defineAcaoTouch('mirar', true);
         if (btnMirar) btnMirar.classList.add('ativo');
       }
       jogador.ajustaZoom(-0.28);
     });
-    var btnPular = $('btnTouchPular');
-    if (btnPular) {
-      btnPular.addEventListener('touchstart', function (e) { e.preventDefault(); jogador.defineAcaoTouch('pular', true); }, { passive: false });
-      btnPular.addEventListener('touchend', function () { jogador.defineAcaoTouch('pular', false); });
-      btnPular.addEventListener('touchcancel', function () { jogador.defineAcaoTouch('pular', false); });
-      btnPular.addEventListener('mousedown', function () { jogador.defineAcaoTouch('pular', true); });
-      btnPular.addEventListener('mouseup', function () { jogador.defineAcaoTouch('pular', false); });
-    }
     var btnAgachar = $('btnTouchAgachar');
-    if (btnAgachar) {
-      var agAtivo = false;
-      btnAgachar.addEventListener('click', function () {
-        agAtivo = !agAtivo;
-        jogador.defineAcaoTouch('agachar', agAtivo);
-        btnAgachar.classList.toggle('ativo', agAtivo);
-      });
-    }
-    if ($('btnTouchRecarregar')) $('btnTouchRecarregar').addEventListener('click', function () {
+    var agAtivo = false;
+    ligaBotaoMultiTouch(btnAgachar, function () {
+      agAtivo = !agAtivo;
+      jogador.defineAcaoTouch('agachar', agAtivo);
+      if (btnAgachar) btnAgachar.classList.toggle('ativo', agAtivo);
+    });
+    ligaBotaoMultiTouch($('btnTouchRecarregar'), function () {
       if (corpoArmas.recarrega()) audioJogo.tocaRecarga();
     });
-    if ($('btnTouchLanterna')) $('btnTouchLanterna').addEventListener('click', function () {
+    ligaBotaoMultiTouch($('btnTouchLanterna'), function () {
       jogador.estado.lanterna = !jogador.estado.lanterna;
-      $('btnTouchLanterna').classList.toggle('ativo', jogador.estado.lanterna);
+      if ($('btnTouchLanterna')) $('btnTouchLanterna').classList.toggle('ativo', jogador.estado.lanterna);
     });
-    if ($('btnTouchInteragir')) $('btnTouchInteragir').addEventListener('click', executaInteracao);
-    if ($('btnTouchEspecial')) $('btnTouchEspecial').addEventListener('click', disparaEspecialFogo);
+    ligaBotaoMultiTouch($('btnTouchInteragir'), executaInteracao);
+    ligaBotaoMultiTouch($('btnTouchEspecial'), disparaEspecialFogo);
   })();
 
   // Modo Foto

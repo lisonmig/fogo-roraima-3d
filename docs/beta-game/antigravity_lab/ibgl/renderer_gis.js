@@ -18,6 +18,7 @@ import {
   buildUnderstoryPlantMeshes,
   buildGrassTileMeshes
 } from './biome_trees.js';
+import { isMobileDevice } from './mobile_touch.js';
 
 function compileShader(gl, type, src) {
   const sh = gl.createShader(type);
@@ -1550,7 +1551,7 @@ export function createGisRenderer(canvas) {
 
   function resize() {
     const rect = canvas.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+    const dpr = Math.min(window.devicePixelRatio || 1, isMobileDevice() ? 1.0 : 1.75);
     const w = Math.max(2, Math.round(rect.width * dpr));
     const h = Math.max(2, Math.round(rect.height * dpr));
     if (canvas.width !== w || canvas.height !== h) {

@@ -88,7 +88,7 @@
   #viewports.mode-3d, #viewports.mode-2d { grid-template-columns: 1fr; gap: 0; }
   .vp-pane { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
   #viewports.mode-3d #pane2d, #viewports.mode-2d #pane3d { display: none; }
-  #glCanvas, #mapCanvas { width: 100%; height: 100%; display: block; }
+  #glCanvas, #mapCanvas { width: 100%; height: 100%; display: block; touch-action: none; }
   #hudCanvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; display: block; }
   .vp-tag {
     position: absolute; top: 8px; left: 8px; z-index: 5; pointer-events: none;
@@ -171,13 +171,107 @@
     font: 700 13px ui-monospace, Consolas, monospace; color: var(--amber);
   }
   #loader.hidden { display: none; }
-  @media (max-width: 900px) {
-    html, body { overflow: auto; }
-    .app-shell { grid-template-columns: 1fr; grid-template-rows: auto 52vh auto auto; height: auto; min-height: 100vh; }
-    #topBar { grid-column: 1; }
-    #stageWrap { grid-column: 1; grid-row: 2; border-right: none; border-bottom: 1px solid var(--border); }
-    #bottomDock { grid-column: 1; grid-row: 3; height: 150px; border-right: none; }
-    #inspector { grid-column: 1; grid-row: 4; max-height: none; }
+
+  .mobile-only { display: none; }
+  #drawerBackdrop {
+    position: fixed; inset: 0; z-index: 60; background: rgba(4, 7, 5, 0.62);
+    display: none;
+  }
+  #drawerBackdrop.open { display: block; }
+  .drawer-hdr {
+    display: none; align-items: center; justify-content: space-between;
+    padding: 8px 10px; background: var(--bar); border-bottom: 1px solid var(--border);
+    font: 700 11px ui-monospace, Consolas, monospace; color: var(--amber);
+    position: sticky; top: 0; z-index: 4;
+  }
+  /* Mobile Virtual Touch Overlay */
+  #ibglTouchPad {
+    position: absolute; inset: 0; z-index: 12; pointer-events: none;
+    user-select: none; -webkit-user-select: none; touch-action: none;
+  }
+  #ibglTouchPad.hidden { display: none; }
+  .ibgl-joy-base {
+    position: absolute; left: 14px; bottom: 14px;
+    width: 102px; height: 102px; border-radius: 50%;
+    background: rgba(10, 18, 14, 0.44); border: 1.5px solid rgba(74, 214, 135, 0.52);
+    box-shadow: 0 2px 12px rgba(0,0,0,0.45);
+    pointer-events: auto; touch-action: none;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .ibgl-joy-knob {
+    width: 42px; height: 42px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #84f5b4, #288552);
+    border: 1.5px solid rgba(255,255,255,0.55);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+    pointer-events: none; transform: translate3d(0,0,0);
+  }
+  .ibgl-touch-acts {
+    position: absolute; right: 14px; bottom: 14px;
+    display: grid; grid-template-columns: repeat(2, 46px); gap: 8px;
+    pointer-events: none;
+  }
+  .ibgl-tbtn {
+    width: 46px; height: 46px; border-radius: 50%;
+    background: rgba(12, 20, 16, 0.72); border: 1.5px solid rgba(108, 178, 134, 0.55);
+    color: var(--ink); font: 800 13px system-ui, sans-serif;
+    display: flex; align-items: center; justify-content: center;
+    pointer-events: auto; touch-action: none; padding: 0; min-height: 46px;
+  }
+  .ibgl-tbtn.active { background: rgba(42, 138, 82, 0.9); border-color: #9bf5c2; color: #fff; }
+  .ibgl-tbtn.amber { border-color: rgba(240, 184, 87, 0.75); color: var(--amber); }
+
+  @media (max-width: 960px), (pointer: coarse) and (max-height: 560px) {
+    html, body { overflow: hidden; height: 100dvh; touch-action: manipulation; }
+    .mobile-only { display: inline-flex; align-items: center; justify-content: center; }
+    .app-shell {
+      grid-template-columns: 1fr; grid-template-rows: auto 1fr;
+      height: 100dvh; width: 100vw; overflow: hidden;
+    }
+    #topBar {
+      grid-column: 1; grid-row: 1;
+      flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden;
+      -webkit-overflow-scrolling: touch; scrollbar-width: none; white-space: nowrap;
+      padding: 4px 6px; min-height: 36px; gap: 4px;
+    }
+    #topBar::-webkit-scrollbar, #toolBar::-webkit-scrollbar { display: none; }
+    #topBar > *, #toolBar > * { flex: 0 0 auto; }
+    #topBar .sep { height: 16px; }
+    #toolBar {
+      flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden;
+      -webkit-overflow-scrolling: touch; scrollbar-width: none; white-space: nowrap;
+      padding: 3px 6px; gap: 4px;
+    }
+    select, button { min-height: 28px; font-size: 11px; }
+    #stageWrap { grid-column: 1; grid-row: 2; border-right: none; border-bottom: none; min-height: 0; }
+    #camHint { display: none; }
+    .vp-tag { max-width: calc(100% - 16px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 9.5px; }
+    #inspector {
+      position: fixed; top: 0; right: 0; bottom: 0;
+      width: min(360px, 88vw); max-height: 100dvh; z-index: 65;
+      transform: translateX(102%); transition: transform 0.2s ease;
+      box-shadow: -8px 0 26px rgba(0,0,0,0.7);
+      border-left: 1px solid var(--amber);
+    }
+    #inspector.drawer-open { transform: translateX(0); }
+    #inspector .drawer-hdr { display: flex; }
+    #bottomDock {
+      position: fixed; left: 0; right: 0; bottom: 0;
+      height: min(215px, 48dvh); z-index: 64; border-right: none;
+      transform: translateY(105%); transition: transform 0.2s ease;
+      box-shadow: 0 -8px 24px rgba(0,0,0,0.7);
+      border-top: 1px solid var(--amber);
+    }
+    #bottomDock.drawer-open { transform: translateY(0); }
+  }
+  @media (max-width: 600px) {
+    #viewports { grid-template-columns: 1fr; grid-template-rows: 1.15fr 1fr; }
+    #viewports.mode-3d, #viewports.mode-2d { grid-template-rows: 1fr; }
+  }
+  @media (max-height: 440px) and (pointer: coarse) {
+    .ibgl-joy-base { width: 88px; height: 88px; left: 10px; bottom: 10px; }
+    .ibgl-joy-knob { width: 36px; height: 36px; }
+    .ibgl-touch-acts { right: 10px; bottom: 10px; grid-template-columns: repeat(2, 40px); gap: 6px; }
+    .ibgl-tbtn { width: 40px; height: 40px; min-height: 40px; font-size: 12px; }
   }
 </style>
 </head>
@@ -237,8 +331,11 @@
       <span id="vExag" style="font-family:monospace;color:var(--amber)">1.3×</span>
     </label>
 
-    <div style="margin-left:auto;display:flex;gap:5px;align-items:center;flex-wrap:wrap">
+    <div style="margin-left:auto;display:flex;gap:5px;align-items:center;flex-wrap:nowrap">
       <span id="perfTag" style="font:700 10.5px ui-monospace,monospace;color:var(--green)">-- FPS</span>
+      <button id="btnMobileTouch" type="button" class="mobile-only" title="Controles Touch">🕹 Touch</button>
+      <button id="btnMobileProfile" type="button" class="mobile-only" title="Perfil 2D">📊 Perfil</button>
+      <button id="btnMobilePanel" type="button" class="mobile-only" style="border-color:var(--amber);color:var(--amber)" title="Painel Tático">⚙ Painel</button>
       <button id="btnProv" type="button" data-i18n="btn_info">Info</button>
       <a id="lnkPlayground" href="playground.html" data-i18n="lnk_playground" style="color:var(--cyan);text-decoration:none;font-weight:700;font-size:11px;border:1px solid rgba(62,242,200,0.45);padding:3px 6px;border-radius:5px;background:rgba(62,242,200,0.08)">🧭 Playground</a>
       <button id="btnLancarMissaoFPS" type="button" style="background:linear-gradient(135deg,#2a8a52,#48b86e);border-color:#7ef0b0;color:#fff;font-weight:800;padding:4px 10px">🎮 INICIAR MISSÃO NO CAMPO (FPS)</button>
@@ -265,6 +362,17 @@
         <div id="vp3dTag" class="vp-tag" data-i18n="vp_3d_tag">3D TERRAIN WORKBENCH · COPERNICUS DEM + CBERS-4A 2m</div>
         <canvas id="glCanvas"></canvas>
         <canvas id="hudCanvas"></canvas>
+        <div id="ibglTouchPad" class="hidden">
+          <div id="ibglJoyBase" class="ibgl-joy-base" aria-label="Joystick">
+            <div id="ibglJoyKnob" class="ibgl-joy-knob"></div>
+          </div>
+          <div class="ibgl-touch-acts">
+            <button id="ibglBtnUp" type="button" class="ibgl-tbtn" title="Subir">▲</button>
+            <button id="ibglBtnZoom" type="button" class="ibgl-tbtn amber" title="Zoom">🔍</button>
+            <button id="ibglBtnDown" type="button" class="ibgl-tbtn" title="Descer">▼</button>
+            <button id="ibglBtnBoost" type="button" class="ibgl-tbtn" title="Correr / Turbo">⚡</button>
+          </div>
+        </div>
         <div id="camHint" data-i18n="cam_hint_orbital">Orbital: Drag=Orbit · Shift+Drag/Right=Pan · Wheel=Zoom · WASD=Move · Z=OpticsZoom</div>
       </div>
       <div id="pane2d" class="vp-pane">
@@ -284,13 +392,19 @@
         <button type="button" data-prof="route" data-i18n="prof_route">🚩 Route Slope &amp; Trafficability</button>
       </div>
       <span id="profileSummary" style="font:10.5px ui-monospace,monospace;color:var(--amber)"></span>
+      <button id="btnDockClose" type="button" class="mobile-only" style="margin-left:auto">✕</button>
     </div>
     <canvas id="profileCanvas"></canvas>
     <div id="coordStrip" data-i18n="coord_loading">Loading Baliza AO coordinates…</div>
   </section>
 
   <!-- RIGHT INSPECTOR PANEL -->
+  <div id="drawerBackdrop"></div>
   <aside id="inspector">
+    <div class="drawer-hdr">
+      <span>⚙ PAINEL TÁTICO</span>
+      <button id="btnInspectorClose" type="button">✕ Fechar</button>
+    </div>
     <div class="tabs">
       <button type="button" class="tab-btn active" data-tab="tabMob" data-i18n="tab_mob">MOBILITY</button>
       <button type="button" class="tab-btn" data-tab="tabGeo" data-i18n="tab_geo">GEOLOGY</button>

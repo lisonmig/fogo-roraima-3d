@@ -1,5 +1,7 @@
 /* ibgl/optics_hud.js — Tactical Optics HUD Overlay (Compass Tape, Laser Rangefinder, 1x/4x/8x Zoom Vignette, NVG/FLIR Framing, Gait & Provenance) */
 
+import { isMobileDevice } from './mobile_touch.js';
+
 function degWrap(deg) {
   return ((deg % 360) + 360) % 360;
 }
@@ -20,7 +22,7 @@ export function createOpticsHud(canvas) {
 
   function resize() {
     const rect = canvas.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, isMobileDevice() ? 1.25 : 2);
     const w = Math.max(2, Math.round(rect.width * dpr));
     const h = Math.max(2, Math.round(rect.height * dpr));
     if (canvas.width !== w || canvas.height !== h) {
@@ -242,7 +244,10 @@ export function createOpticsHud(canvas) {
     const boxPad = 8 * scale;
     const panelW = maxTw + boxPad * 2;
     const panelH = lines.length * 14 * scale + 8 * scale;
-    const panelY = h - panelH - 28 * scale;
+    const padEl = typeof document !== 'undefined' ? document.getElementById('ibglTouchPad') : null;
+    const touchActive = Boolean(padEl && !padEl.classList.contains('hidden'));
+    const bottomGap = (touchActive ? (h / scale <= 440 ? 104 : 122) : 28) * scale;
+    const panelY = Math.max(46 * scale, h - panelH - bottomGap);
 
     ctx.fillStyle = 'rgba(6, 10, 8, 0.72)';
     ctx.strokeStyle = 'rgba(108, 178, 134, 0.35)';
