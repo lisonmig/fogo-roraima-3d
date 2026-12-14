@@ -195,8 +195,9 @@ export function createOpticsHud(canvas) {
 
       // Target Rangefinder Readout right below reticle
       const chmLbl = t('strip_chm') === 'strip_chm' ? 'CHM' : t('strip_chm');
+      const rngDistStr = targetHit ? (targetHit.distM >= 10000 ? `${(targetHit.distM / 1000).toFixed(1)}km` : `${Math.round(targetHit.distM)}m`) : '';
       const rngTxt = targetHit
-        ? `${t('hud_rng')} ${Math.round(targetHit.distM)}m · ${targetHit.mgrs} · ${Math.round(targetHit.elevASL)}m / ${chmLbl} ${targetHit.chm.toFixed(0)}m`
+        ? `${t('hud_rng')} ${rngDistStr} · ${targetHit.mgrs} · ${Math.round(targetHit.elevASL)}m / ${chmLbl} ${targetHit.chm.toFixed(0)}m`
         : `${t('hud_rng')}: ${t('hud_no_ret')}`;
       ctx.font = `700 ${Math.round(9.5 * scale)}px ui-monospace, Consolas, monospace`;
       const rw = Math.max(120 * scale, ctx.measureText(rngTxt).width + 14 * scale);
@@ -222,9 +223,10 @@ export function createOpticsHud(canvas) {
 
     const visTag = visualGrade === 'tactical' ? t('hud_vis_2') : t('hud_vis_1');
     const pitchLbl = t('hud_pitch') === 'hud_pitch' ? 'PITCH' : t('hud_pitch');
+    const aglStr = agl >= 10000 ? `${(agl / 1000).toFixed(1)}km` : `${agl.toFixed(1)}m`;
     const lines = [
       `${optTag} · ${zoom}× · ${visTag === 'hud_vis_2' || visTag === 'hud_vis_1' ? (visualGrade === 'tactical' ? 'VISION 2' : 'VISION 1') : visTag}`,
-      `${t('hud_agl')} ${agl.toFixed(1)}m · ${pitchLbl} ${Math.round((cam.pitch * 180) / Math.PI)}°`,
+      `${t('hud_agl')} ${aglStr} · ${pitchLbl} ${Math.round((cam.pitch * 180) / Math.PI)}°`,
       provTag
     ];
     if (mode === 'ground' && loco) {

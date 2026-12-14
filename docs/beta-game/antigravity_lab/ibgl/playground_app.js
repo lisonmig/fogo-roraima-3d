@@ -9,10 +9,22 @@ import { createTacticalMap2D } from './tactical_map.js';
 import { createI18n } from './i18n.js';
 import { createBiomeTreeStreamer } from './biome_trees.js';
 import { createOpticsHud } from './optics_hud.js';
-import { loadRealSector, generateSyntheticTerrain } from './terrain_synth.js';
+import { generateSyntheticTerrain as _unusedGen } from './terrain_synth.js';
 import { GEO_UNITS, buildGeologyGrid } from './geology.js';
 import { TRAFFIC_CLASS, computeTrafficabilityGrid } from './mobility.js';
 import { isMobileDevice, attachIbglTouchControls } from './mobile_touch.js';
+import { RORAIMA_SECTORS, loadRealSector, generateSyntheticTerrain } from './terrain_synth.js';
+import {
+  RORAIMA_MUNICIPALITIES,
+  RORAIMA_LANDMARKS,
+  loadRoraimaMacroField,
+  loadRoraimaSectorAt,
+  loadStatePassives,
+  extractPassivesForSector,
+  rasterizePassivesOverlay,
+  findMunicipalityAt
+} from './roraima_state.js';
+import { createRoraimaAtlasModal } from './roraima_atlas_ui.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -33,7 +45,7 @@ async function main() {
     i18n.setLang('pt');
   }
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('../../sw.js').catch(() => {});
+    navigator.serviceWorker.register('../sw_app.js').catch(() => {});
   }
   const t = i18n.t;
   $('selLang').value = i18n.getLang();
@@ -140,6 +152,13 @@ async function main() {
     };
     const srcLabel = srcKeyMap[sb.source] ? t(srcKeyMap[sb.source]) : (field.sectorLabel || field.sectorId);
     $('vpTag').textContent = `${field.isSynthetic ? t('badge_synth') : t('badge_meas')} · ${srcLabel}`;
+    const backOps = document.querySelector('a[href^="index.html"]');
+    if (backOps) {
+      if (field.isStateMacro) backOps.href = 'index.html?setor=state:roraima';
+      else if (field.sectorId && !field.sectorId.startsWith('rr:') && !field.isSynthetic) backOps.href = `index.html?setor=${encodeURIComponent(field.sectorId)}`;
+      else if (!field.isSynthetic) backOps.href = `index.html?lat=${field.area.lat.toFixed(4)}&lon=${field.area.lon.toFixed(4)}&nome=${encodeURIComponent(field.municipality || 'Roraima')}`;
+      else backOps.href = 'index.html';
+    }
     $('camHint').textContent = sb.camMode === 'ground'
       ? t('cam_hint_ground')
       : sb.camMode === 'drone'
@@ -162,6 +181,13 @@ async function main() {
       overlayRGBA.fill(0);
       renderer.uploadOverlayRGBA(overlayRGBA, nr);
       map2d.updateOverlay(overlayRGBA, nr);
+      return;
+    }
+
+    if (layer === 'passivos') {
+      sb.overlayRGBA = rasterizePassivesOverlay(field);
+      renderer.uploadOverlayRGBA(sb.overlayRGBA, nr);
+      map2d.updateOverlay(sb.overlayRGBA, nr);
       return;
     }
 
@@ -236,6 +262,16 @@ async function main() {
       }
     });
 
+    if (Array.isArray(field.municipalityPolylines)) {
+      field.municipalityPolylines.forEach((mp) => {
+        const pts = mp.pts || [];
+        for (let i = 0; i < pts.length - 1; i++) {
+          const a = pts[i], b = pts[i + 1];
+          pushSeg(a[0], surfaceY(a[0], a[1], 35), a[1], b[0], surfaceY(b[0], b[1], 35), b[1], 0.45, 0.94, 0.68, 0.9);
+        }
+      });
+    }
+
     if (sb.drill.active) {
       const x = sb.drill.objX, z = sb.drill.objZ;
       const y = field.groundHeight(x, z);
@@ -245,27 +281,148 @@ async function main() {
       pushSeg(x, top, z - 16, x, top, z + 16, 0.24, 0.95, 0.78, 1);
     }
 
+    if (field.passives) {
+      const hOff = field.isStateMacro ? 65 : 2.5;
+      const drawRings3D = (list, r, g, b, step = 1) => {
+        if (!Array.isArray(list)) return;
+        for (let k = 0; k < list.length; k++) {
+          const pts = list[k].pts;
+          if (!pts || pts.length < 3) continue;
+          for (let i = 0; i < pts.length; i += step) {
+            const p0 = pts[i], p1 = pts[(i + step) % pts.length];
+            pushSeg(p0[0], surfaceY(p0[0], p0[1], hOff), p0[1], p1[0], surfaceY(p1[0], p1[1], hOff), p1[1], r, g, b, 0.95);
+          }
+        }
+      };
+      drawRings3D(field.passives.inpeRings, 1.0, 0.32, 0.22, field.isStateMacro ? 2 : 1);
+      drawRings3D(field.passives.deterRings, 0.92, 0.40, 1.0, field.isStateMacro ? 2 : 1);
+      if (!field.isStateMacro) drawRings3D(field.passives.queimRings, 1.0, 0.60, 0.26, 1);
+    }
+
     renderer.uploadTacticalLines(new Float32Array(pos), new Float32Array(col));
   }
+
+  let pendingDropPt = { lat: 2.8208, lon: -60.6720, name: 'Boa Vista' };
+  let pendingCamAfterLoad = null;
+
+  function populateTerrainSelector() {
+    const sel = $('selTerrain');
+    if (!sel) return;
+    sel.innerHTML = '';
+
+    const ogState = document.createElement('optgroup');
+    ogState.label = '🌎 Visão Estadual';
+    const oSt = document.createElement('option');
+    oSt.value = 'state:roraima';
+    oSt.textContent = '🏔 Roraima Inteira (Macro 3D · 15 Mun.)';
+    ogState.appendChild(oSt);
+    sel.appendChild(ogState);
+
+    const ogReal = document.createElement('optgroup');
+    ogReal.label = '🛰 Setores HD Locais (4×4 km)';
+    RORAIMA_SECTORS.forEach((s) => {
+      const o = document.createElement('option');
+      o.value = `real:${s.id}`;
+      o.textContent = `Real · ${s.name}`;
+      ogReal.appendChild(o);
+    });
+    sel.appendChild(ogReal);
+
+    const ogMun = document.createElement('optgroup');
+    ogMun.label = '📍 Todos os 15 Municípios de Roraima';
+    RORAIMA_MUNICIPALITIES.forEach((m) => {
+      const o = document.createElement('option');
+      o.value = `mun:${m.id}`;
+      o.textContent = `${m.name} (${m.biome})`;
+      ogMun.appendChild(o);
+    });
+    sel.appendChild(ogMun);
+
+    const ogLm = document.createElement('optgroup');
+    ogLm.label = '⛰ Marcos Naturais & Fronteiras';
+    RORAIMA_LANDMARKS.forEach((lm) => {
+      const o = document.createElement('option');
+      o.value = `lm:${lm.id}`;
+      o.textContent = lm.name;
+      ogLm.appendChild(o);
+    });
+    sel.appendChild(ogLm);
+
+    const ogSyn = document.createElement('optgroup');
+    ogSyn.label = '🎲 Terrenos Sintéticos Desconhecidos';
+    [
+      ['syn:jungle_valley', 'Synthetic · Unknown Jungle Valley'],
+      ['syn:savanna_lavrado', 'Synthetic · Unknown Savanna (Lavrado)'],
+      ['syn:mixed_transition', 'Synthetic · Unknown Mixed Riverine']
+    ].forEach(([val, lbl]) => {
+      const o = document.createElement('option');
+      o.value = val;
+      o.textContent = lbl;
+      ogSyn.appendChild(o);
+    });
+    sel.appendChild(ogSyn);
+
+    const oCust = document.createElement('option');
+    oCust.value = 'custom';
+    oCust.textContent = '📌 Ponto Customizado RR (4×4 km)';
+    oCust.hidden = true;
+    sel.appendChild(oCust);
+  }
+  populateTerrainSelector();
+
+  const atlasModal = createRoraimaAtlasModal({
+    onSelectMacro: () => loadTerrainSource('state:roraima', false),
+    onSelectBundled: (s) => loadTerrainSource(`real:${s.id}`, false),
+    onSelectPoint: (pt) => loadTerrainSource(`rr:${pt.lat.toFixed(4)},${pt.lon.toFixed(4)}|${pt.name || ''}`, false),
+    onInvestigateFps: (pt) => launchFpsAt({
+      lat: pt.lat,
+      lon: pt.lon,
+      name: pt.name || pt.mun || 'Roraima',
+      summary: pt.summary || null
+    })
+  });
 
   async function loadTerrainSource(sourceStr, newSeed = false) {
     const seq = ++loadSeq;
     $('loader').classList.remove('hidden');
+    $('macroDropBar')?.classList.add('hidden');
     if (newSeed) sb.seed = ((sb.seed * 1664525 + 1013904223) >>> 0) % 99999 + 100;
     sb.source = sourceStr;
 
-    const [kind, id] = sourceStr.split(':');
-    const loaded = kind === 'real'
-      ? await loadRealSector(id)
-      : generateSyntheticTerrain({ preset: id, seed: sb.seed });
+    const colon = sourceStr.indexOf(':');
+    const kind = colon >= 0 ? sourceStr.slice(0, colon) : sourceStr;
+    const rest = colon >= 0 ? sourceStr.slice(colon + 1) : '';
+
+    let loaded;
+    if (sourceStr === 'state:roraima') {
+      loaded = await loadRoraimaMacroField();
+    } else if (kind === 'real') {
+      loaded = await loadRealSector(rest);
+    } else if (kind === 'mun') {
+      const m = RORAIMA_MUNICIPALITIES.find((x) => x.id === rest || x.name.toLowerCase() === rest.toLowerCase()) || RORAIMA_MUNICIPALITIES[2];
+      loaded = await loadRoraimaSectorAt({ lat: m.lat, lon: m.lon, name: m.name });
+    } else if (kind === 'lm') {
+      const lm = RORAIMA_LANDMARKS.find((x) => x.id === rest) || RORAIMA_LANDMARKS[0];
+      loaded = await loadRoraimaSectorAt({ lat: lm.lat, lon: lm.lon, name: lm.name.split(' (')[0] });
+    } else if (kind === 'rr') {
+      const [coordsPart, customName = ''] = rest.split('|');
+      const [latS, lonS] = coordsPart.split(',');
+      loaded = await loadRoraimaSectorAt({ lat: parseFloat(latS), lon: parseFloat(lonS), name: customName });
+    } else {
+      loaded = generateSyntheticTerrain({ preset: rest, seed: sb.seed });
+    }
     if (seq !== loadSeq) return;
+    if (loaded && !loaded.passives && !loaded.isSynthetic) {
+      const pd = await loadStatePassives().catch(() => null);
+      if (pd) loaded.passives = extractPassivesForSector(pd, loaded.area.lat, loaded.area.lon, loaded.L);
+    }
 
     field = loaded;
     geoGrid = buildGeologyGrid(field);
     sb.traffic = null;
     atmoSys = createAtmosphereSystem(field.area.lat, field.area.lon);
     treeStreamer = createBiomeTreeStreamer(field);
-    const spawn = treeStreamer.findClearSpawn(-240, 220);
+    const spawn = field.isStateMacro ? { x: 0, z: 0 } : treeStreamer.findClearSpawn(-240, 220);
     sb.lastPos = { x: spawn.x, z: spawn.z };
     groundLoco = createLocomotionController(field, spawn.x, spawn.z);
     groundLoco.state.yaw = 0.42;
@@ -279,41 +436,69 @@ async function main() {
     sb.drill.arrived = false;
     droneCam.x = spawn.x; droneCam.z = spawn.z; droneCam.agl = 60;
     orbitalCam.tx = spawn.x; orbitalCam.tz = spawn.z;
+    orbitalCam.dist = field.isStateMacro ? field.L * 0.68 : 1650;
+
+    if (field.isStateMacro) {
+      sb.camMode = 'orbital';
+      $('selCamMode').value = 'orbital';
+    } else if (pendingCamAfterLoad) {
+      sb.camMode = pendingCamAfterLoad;
+      $('selCamMode').value = pendingCamAfterLoad;
+      pendingCamAfterLoad = null;
+    }
+
+    if ($('selTerrain')) {
+      $('selTerrain').value = $('selTerrain').querySelector(`option[value="${sourceStr}"]`) ? sourceStr : 'custom';
+    }
 
     rebuildOverlay();
     rebuild3DVectors();
-    if (sb.showTrees) {
+    if (sb.showTrees && !field.isStateMacro) {
       const initBatch = treeStreamer.streamAround(spawn.x, spawn.z, env.state, true);
       renderer.uploadTreeData(initBatch);
     }
 
+    atlasModal.updateActiveMarker(field.area.lat, field.area.lon);
+    updateTouchPadVisibility();
     $('loader').classList.add('hidden');
     syncDynamicText();
   }
 
-  const setoresValidos = ['1001120', '1013596', '996608', '989572'];
+  const setoresValidos = RORAIMA_SECTORS.map((s) => s.id);
   const setorUrl = qs.get('setor');
-  const fonteInicial = (setorUrl && setoresValidos.includes(setorUrl)) ? ('real:' + setorUrl) : 'real:1001120';
+  const munUrl = qs.get('mun');
+  const latUrl = parseFloat(qs.get('lat'));
+  const lonUrl = parseFloat(qs.get('lon'));
+  let fonteInicial = 'real:1001120';
+  if (setorUrl) {
+    fonteInicial = setorUrl.includes(':') ? setorUrl : (setoresValidos.includes(setorUrl) ? `real:${setorUrl}` : 'real:1001120');
+  } else if (munUrl) {
+    const mFound = RORAIMA_MUNICIPALITIES.find((m) => m.id === munUrl || m.name.toLowerCase() === munUrl.toLowerCase());
+    if (mFound) fonteInicial = `mun:${mFound.id}`;
+  } else if (Number.isFinite(latUrl) && Number.isFinite(lonUrl)) {
+    fonteInicial = `rr:${latUrl.toFixed(4)},${lonUrl.toFixed(4)}|${qs.get('nome') || ''}`;
+  }
   if ($('selTerrain')) $('selTerrain').value = fonteInicial;
   await loadTerrainSource(fonteInicial);
 
   function getActiveCamera() {
+    const effExag = sb.vertExag * (field.macroVertBoost || 1.0);
     if (sb.camMode === 'ground') {
       const s = groundLoco.state;
-      return { eyeX: s.x, eyeY: s.y * sb.vertExag + s.bobY, eyeZ: s.z, yaw: s.yaw, pitch: s.pitch, roll: s.roll };
+      return { eyeX: s.x, eyeY: s.y * effExag + s.bobY, eyeZ: s.z, yaw: s.yaw, pitch: s.pitch, roll: s.roll };
     }
     if (sb.camMode === 'drone') {
       const gh = field.groundHeight(droneCam.x, droneCam.z);
       const minClear = (sb.showCanopy3D ? field.canopyHeight(droneCam.x, droneCam.z) + 4 : 6);
       const effAgl = Math.max(droneCam.agl, minClear);
-      return { eyeX: droneCam.x, eyeY: (gh + effAgl) * sb.vertExag, eyeZ: droneCam.z, yaw: droneCam.yaw, pitch: droneCam.pitch, roll: 0 };
+      return { eyeX: droneCam.x, eyeY: (gh + effAgl) * effExag, eyeZ: droneCam.z, yaw: droneCam.yaw, pitch: droneCam.pitch, roll: 0 };
     }
     const cp = Math.cos(orbitalCam.pitch), sp = Math.sin(orbitalCam.pitch);
     const sy = Math.sin(orbitalCam.yaw), cy = Math.cos(orbitalCam.yaw);
-    const ty = field.groundHeight(orbitalCam.tx, orbitalCam.tz) * sb.vertExag;
+    const ty = field.groundHeight(orbitalCam.tx, orbitalCam.tz) * effExag;
     return {
       eyeX: orbitalCam.tx + sy * cp * orbitalCam.dist,
-      eyeY: Math.max(ty + 18, ty - sp * orbitalCam.dist),
+      eyeY: Math.max(ty + (field.isStateMacro ? 2500 : 18), ty - sp * orbitalCam.dist),
       eyeZ: orbitalCam.tz + cy * cp * orbitalCam.dist,
       yaw: orbitalCam.yaw,
       pitch: orbitalCam.pitch,
@@ -322,6 +507,14 @@ async function main() {
   }
 
   function setCameraMode(mode, px = null, pz = null) {
+    if ((mode === 'ground' || mode === 'drone') && field.isStateMacro) {
+      const gx = px ?? orbitalCam.tx;
+      const gz = pz ?? orbitalCam.tz;
+      const g = field.toGeo(gx, gz);
+      pendingCamAfterLoad = mode;
+      loadTerrainSource(`rr:${g.lat.toFixed(4)},${g.lon.toFixed(4)}|`, false);
+      return;
+    }
     const cur = sb.camMode === 'ground'
       ? { x: groundLoco.state.x, z: groundLoco.state.z }
       : sb.camMode === 'drone'
@@ -514,8 +707,10 @@ async function main() {
       orbitalCam.tz = clamp(orbitalCam.tz - (-sy * dx - cy * dy) * scale, -field.half, field.half);
     },
     onPinch(ddist, ratio) {
+      const minD = Math.max(55, (field.L || 4000) * 0.018);
+      const maxD = Math.max(5200, (field.L || 4000) * 1.45);
       if (sb.camMode === 'orbital') {
-        orbitalCam.dist = clamp(orbitalCam.dist / clamp(ratio, 0.75, 1.35), 55, 5200);
+        orbitalCam.dist = clamp(orbitalCam.dist / clamp(ratio, 0.75, 1.35), minD, maxD);
       } else if (sb.camMode === 'drone') {
         droneCam.agl = clamp(droneCam.agl - ddist * 0.35, 18, 240);
       } else {
@@ -531,7 +726,41 @@ async function main() {
         }
       }
     },
+    onTap(clientX, clientY) {
+      if (!field || !field.isStateMacro) return;
+      const hit = renderer.pickTerrainPoint(clientX, clientY, field, sb.vertExag, false);
+      if (!hit) return;
+      const geo = field.toGeo(hit.x, hit.z);
+      const munName = findMunicipalityAt(geo.lat, geo.lon);
+      pendingDropPt = { lat: geo.lat, lon: geo.lon, name: munName };
+      const txtEl = $('macroDropTxt');
+      if (txtEl) txtEl.textContent = `${munName} · Elev ${Math.round(field.elevationASL(hit.x, hit.z))}m · ${geo.mgrs}`;
+      $('macroDropBar')?.classList.remove('hidden');
+      loadStatePassives().then((pd) => {
+        if (!field.isStateMacro || !pendingDropPt) return;
+        const regPass = extractPassivesForSector(pd, geo.lat, geo.lon, 4000);
+        const s = regPass.summary;
+        pendingDropPt.summary = s;
+        if ($('macroDropTxt')) {
+          $('macroDropTxt').textContent = `${munName} · 🔥 ${s.totalQueimadaHa}ha · DETER ${s.deterCount} · Focos ${s.hotspotCount} (${s.threatLevel})`;
+        }
+      }).catch(() => {});
+    },
     onZoomToggle() { $('btnZoom').click(); }
+  });
+  $('btnMapaRR')?.addEventListener('click', () => atlasModal.open({ lat: field.area.lat, lon: field.area.lon, name: field.municipality || '' }));
+  $('btnMacroDescend')?.addEventListener('click', () => {
+    if (pendingDropPt) loadTerrainSource(`rr:${pendingDropPt.lat.toFixed(4)},${pendingDropPt.lon.toFixed(4)}|${pendingDropPt.name || ''}`, false);
+  });
+  $('btnMacroFps')?.addEventListener('click', () => {
+    if (pendingDropPt) {
+      launchFpsAt({
+        lat: pendingDropPt.lat,
+        lon: pendingDropPt.lon,
+        name: pendingDropPt.name || 'Roraima',
+        summary: pendingDropPt.summary || null
+      });
+    }
   });
   updateTouchPadVisibility();
   window.addEventListener('blur', () => {
@@ -569,7 +798,9 @@ async function main() {
   glCanvas.addEventListener('wheel', (e) => {
     e.preventDefault();
     if (sb.camMode === 'orbital') {
-      orbitalCam.dist = clamp(orbitalCam.dist * Math.exp(e.deltaY * 0.0012), 55, 5200);
+      const minD = Math.max(55, (field.L || 4000) * 0.018);
+      const maxD = Math.max(5200, (field.L || 4000) * 1.45);
+      orbitalCam.dist = clamp(orbitalCam.dist * Math.exp(e.deltaY * 0.0012), minD, maxD);
     } else if (sb.camMode === 'drone') {
       droneCam.agl = clamp(droneCam.agl + e.deltaY * 0.08, 18, 240);
     } else if (sb.camMode === 'ground') {
@@ -628,7 +859,7 @@ async function main() {
     }
 
     const cam = getActiveCamera();
-    field._vertExag = sb.vertExag;
+    field._vertExag = sb.vertExag * (field.macroVertBoost || 1.0);
     const surf = field.surfaceCondition(cam.eyeX, cam.eyeZ, env.state);
     sb.lastAtmo = atmoSys.evaluate(dt, env.state, surf, sb.camMode === 'ground' ? groundLoco.state.agl : 80);
 
@@ -641,8 +872,8 @@ async function main() {
       ecoSummary: { chorusLevel: 0.6, birdChorus: 0.5, cicadaChorus: 0.2, frogChorus: 0.2 }
     });
 
-    if (sb.showTrees) {
-      const camAgl = cam.eyeY / Math.max(0.5, sb.vertExag) - field.groundHeight(cam.eyeX, cam.eyeZ);
+    if (!field.isStateMacro && sb.showTrees) {
+      const camAgl = cam.eyeY / Math.max(0.5, field._vertExag) - field.groundHeight(cam.eyeX, cam.eyeZ);
       if (camAgl < 480) {
         const batch = treeStreamer.streamAround(cam.eyeX, cam.eyeZ, env.state);
         if (batch.dirty) renderer.uploadTreeData(batch);
@@ -740,37 +971,68 @@ async function main() {
     }
   }
 
+  function launchFpsAt({ lat, lon, name = '', spawnX = 0, spawnZ = 0, alvoX = null, alvoZ = null, summary = null } = {}) {
+    const climaMap = {
+      dry_clear: 'limpo',
+      humid_mist: 'nublado',
+      tropical_shower: 'chuva_tropical',
+      heavy_squall: 'tempestade',
+      night_rain: 'tempestade'
+    };
+    const tLat = Number.isFinite(lat) ? lat : field.area.lat;
+    const tLon = Number.isFinite(lon) ? lon : field.area.lon;
+    const targetName = name || field.municipality || field.sectorLabel || 'Roraima';
+    const sum = summary || (!field.isStateMacro ? field.passives?.summary : null);
+    const wId = env.state.weatherPreset || 'humid_mist';
+    const sx = field.isStateMacro ? 0 : Math.round(clamp(spawnX || 0, -580, 580));
+    const sz = field.isStateMacro ? 0 : Math.round(clamp(spawnZ || 0, -580, 580));
+    const plano = {
+      origem: 'ibgl_sandbox',
+      lat: Number(tLat.toFixed(5)),
+      lon: Number(tLon.toFixed(5)),
+      nome: targetName,
+      municipio: field.municipality || targetName,
+      clima: climaMap[wId] || 'dinamico',
+      hora: env.state.localHour,
+      spawnX: sx,
+      spawnZ: sz,
+      alvoX: Number.isFinite(alvoX) ? Math.round(clamp(alvoX, -620, 620)) : (sum?.primaryPoints?.[0]?.x ?? null),
+      alvoZ: Number.isFinite(alvoZ) ? Math.round(clamp(alvoZ, -620, 620)) : (sum?.primaryPoints?.[0]?.z ?? null),
+      passivosSummary: sum || null,
+      resumo: `IBGL-Sandbox · ${targetName} (${tLat.toFixed(4)}, ${tLon.toFixed(4)}) · ${fmtHour(env.state.localHour)} · ${wId}`,
+      timestamp: Date.now()
+    };
+    try { localStorage.setItem('guardiao_rr_plano_ibgl', JSON.stringify(plano)); } catch (e) {}
+    location.href =
+      `../mundo_v2/jogo.html?plano=ibgl&lat=${tLat.toFixed(5)}&lon=${tLon.toFixed(5)}&nome=${encodeURIComponent(targetName)}&auto=1`;
+  }
+
   const btnLancar = $('btnLancarMissaoFPS');
   if (btnLancar) {
     btnLancar.addEventListener('click', () => {
-      const climaMap = {
-        dry_clear: 'limpo',
-        humid_mist: 'nublado',
-        tropical_shower: 'chuva_tropical',
-        heavy_squall: 'tempestade',
-        night_rain: 'tempestade'
-      };
-      const regiaoId = (sb.source && sb.source.startsWith('real:')) ? sb.source.slice(5) : '1013596';
+      if (field.isStateMacro && pendingDropPt && Number.isFinite(pendingDropPt.lat)) {
+        launchFpsAt({
+          lat: pendingDropPt.lat,
+          lon: pendingDropPt.lon,
+          name: pendingDropPt.name || 'Roraima',
+          summary: pendingDropPt.summary || null
+        });
+        return;
+      }
       const spRaw = sb.lastPos || { x: 0, z: 0 };
       const obj = sb.drill && sb.drill.active
-        ? { x: clamp(sb.drill.objX || 0, -620, 620), z: clamp(sb.drill.objZ || 0, -620, 620), mgrs: sb.drill.objMgrs }
+        ? { x: clamp(sb.drill.objX || 0, -620, 620), z: clamp(sb.drill.objZ || 0, -620, 620) }
         : null;
-      const wId = env.state.weatherPreset || 'humid_mist';
-      const plano = {
-        origem: 'ibgl_sandbox',
-        regiaoId,
-        clima: climaMap[wId] || 'dinamico',
-        hora: env.state.localHour,
-        spawnX: Math.round(clamp(spRaw.x || 0, -580, 580)),
-        spawnZ: Math.round(clamp(spRaw.z || 0, -580, 580)),
-        alvoX: obj ? Math.round(obj.x) : null,
-        alvoZ: obj ? Math.round(obj.z) : null,
-        alvoMgrs: obj ? obj.mgrs : null,
-        resumo: 'IBGL-Sandbox · Setor ' + regiaoId + ' · ' + fmtHour(env.state.localHour) + ' · ' + wId,
-        timestamp: Date.now()
-      };
-      try { localStorage.setItem('guardiao_rr_plano_ibgl', JSON.stringify(plano)); } catch (e) {}
-      location.href = '../mundo_v2/jogo.html?id=' + encodeURIComponent(regiaoId) + '&plano=ibgl&auto=1';
+      launchFpsAt({
+        lat: field.area.lat,
+        lon: field.area.lon,
+        name: field.municipality || field.sectorLabel || 'Roraima',
+        spawnX: spRaw.x || 0,
+        spawnZ: spRaw.z || 0,
+        alvoX: obj ? obj.x : null,
+        alvoZ: obj ? obj.z : null,
+        summary: field.passives?.summary || null
+      });
     });
   }
 

@@ -13,7 +13,7 @@ export const LANG_OPTIONS = Object.freeze([
 
 export const TRANSLATIONS = Object.freeze({
   en: {
-    brand_ops: 'IBGL-OPS · 1001120',
+    brand_ops: 'IBGL-OPS · RORAIMA',
     brand_sandbox: 'IBGL-SANDBOX · EXPLORATION',
     badge_meas: 'MEAS',
     badge_geo: 'GEO',
@@ -24,6 +24,7 @@ export const TRANSLATIONS = Object.freeze({
     layout_2d: 'Full 2D',
     lbl_layer: 'Layer:',
     layer_cbers: 'CBERS-4A 2m + Sentinel-2',
+    layer_passivos: '🔥 Environmental Passives & Scars',
     layer_mobility: 'Mobility / Trafficability',
     layer_geology: 'Geology & Pedology',
     layer_slope: 'Slope Grade (Deg)',
@@ -305,7 +306,7 @@ export const TRANSLATIONS = Object.freeze({
     sb_prov_note: 'Honest Mode Distinction: Real Roraima sectors use Copernicus DEM + Meta/WRI 10m CHM + Sentinel-2. Synthetic sectors are explicitly tagged SYNTHETIC for blind unknown-terrain navigation practice. Toggle Trees OFF anytime to evaluate pure Option 3 GIS terrain.'
   },
   pt: {
-    brand_ops: 'IBGL-OPS · 1001120',
+    brand_ops: 'IBGL-OPS · RORAIMA',
     brand_sandbox: 'IBGL-SANDBOX · EXPLORAÇÃO',
     badge_meas: 'MEDIDO',
     badge_geo: 'GEOL',
@@ -316,6 +317,7 @@ export const TRANSLATIONS = Object.freeze({
     layout_2d: '2D Cheio',
     lbl_layer: 'Camada:',
     layer_cbers: 'CBERS-4A 2m + Sentinel-2',
+    layer_passivos: '🔥 Passivos Ambientais & Cicatrizes',
     layer_mobility: 'Mobilidade / Trafegabilidade',
     layer_geology: 'Geologia & Pedologia',
     layer_slope: 'Declividade (Graus)',
@@ -597,7 +599,7 @@ export const TRANSLATIONS = Object.freeze({
     sb_prov_note: 'Separação Honesta: Setores reais de Roraima usam Copernicus DEM + Meta/WRI CHM 10m + Sentinel-2. Setores sintéticos são explicitamente rotulados SINTÉTICO para treino cego de navegação. Desative Árvores para testar a Opção 3 GIS puro.'
   },
   es: {
-    brand_ops: 'IBGL-OPS · 1001120',
+    brand_ops: 'IBGL-OPS · RORAIMA',
     brand_sandbox: 'IBGL-SANDBOX · EXPLORACIÓN',
     badge_meas: 'MEDIDO',
     badge_geo: 'GEOL',
@@ -608,6 +610,7 @@ export const TRANSLATIONS = Object.freeze({
     layout_2d: '2D Total',
     lbl_layer: 'Capa:',
     layer_cbers: 'CBERS-4A 2m + Sentinel-2',
+    layer_passivos: '🔥 Pasivos Ambientales y Cicatrices',
     layer_mobility: 'Movilidad / Transitabilidad',
     layer_geology: 'Geología y Pedología',
     layer_slope: 'Pendiente (Grados)',
@@ -889,7 +892,7 @@ export const TRANSLATIONS = Object.freeze({
     sb_prov_note: 'Distinción Honesta: Los sectores reales de Roraima usan Copernicus DEM + Meta/WRI CHM 10m + Sentinel-2. Los terrenos sintéticos se etiquetan SINTÉTICO para práctica de navegación desconocida. Desactive Árboles para probar la Opción 3 GIS puro.'
   },
   zh: {
-    brand_ops: 'IBGL-OPS · 1001120',
+    brand_ops: 'IBGL-OPS · RORAIMA',
     brand_sandbox: 'IBGL-沙盘 · 地形探索',
     badge_meas: '实测',
     badge_geo: '地质',
@@ -900,6 +903,7 @@ export const TRANSLATIONS = Object.freeze({
     layout_2d: '全屏2D',
     lbl_layer: '图层:',
     layer_cbers: 'CBERS-4A 2m + Sentinel-2',
+    layer_passivos: '🔥 环境隐患与火烧疤痕',
     layer_mobility: '机动性 / 通行能力',
     layer_geology: '地质与土壤学',
     layer_slope: '坡度分级 (度)',

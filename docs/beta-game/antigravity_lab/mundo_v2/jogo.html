@@ -73,7 +73,8 @@
           <label class="campo">
             <span>Modo de Jogo</span>
             <select id="selModoInicio">
-              <option value="campanha">🎬 Campanha Cinematográfica (5 Atos)</option>
+              <option value="investigacao">🔍 Investigação de Passivo (IBGL)</option>
+              <option value="campanha" selected>🎬 Campanha Cinematográfica (5 Atos)</option>
               <option value="sobrevivencia">🔥 Sobrevivência Extrema</option>
               <option value="exploracao">🧭 Exploração Livre</option>
               <option value="resgate">🚁 Missões de Resgate</option>
@@ -156,6 +157,7 @@
       <div id="hudObjetivo" class="hud-bloco">
         <div class="obj-titulo" id="objTitulo">Missão Ativa</div>
         <div class="obj-desc" id="objDesc">Carregando objetivo…</div>
+        <div class="obj-passivo oculto" id="hudPassivoInfo"></div>
         <div class="obj-prog" id="objProg"></div>
       </div>
     </div>
@@ -232,6 +234,7 @@
       <div class="hud-atalhos">
         <button type="button" id="btnHudInv" title="Inventário (I)">🎒 Mochila [I]</button>
         <button type="button" id="btnHudMapa" title="Mapa 3D (M)">🗺 Mapa 3D [M]</button>
+        <button type="button" id="btnAbrirIBGLHud" title="Escolher outro ponto no Mapa IBGL de Roraima">🛰 IBGL RR</button>
         <button type="button" id="btnHudFoto" title="Modo Foto (P)">📷 Foto [P]</button>
         <button type="button" id="btnHudAereo" title="Câmera Aérea (V)">🦅 Aérea [V]</button>
         <button type="button" id="btnHudPausa" title="Pausa (Esc)">⏸ Menu [Esc]</button>
@@ -328,7 +331,8 @@
       <h2>PAUSA — GUARDIÃO DE RORAIMA</h2>
       <div class="pausa-lista">
         <button type="button" id="btnRetomar" class="btn-primario">▶ Retomar Jogo</button>
-        <button type="button" id="btnPausaIBGL" class="btn-sec">🗺 Planejamento de Missão (IBGL)</button>
+        <button type="button" id="btnVoltarIBGLPausa" class="btn-destaque">🗺 Escolher Outro Ponto no IBGL</button>
+        <button type="button" id="btnPausaIBGL" class="btn-sec">🧭 Planejamento de Missão (IBGL)</button>
         <button type="button" id="btnPausaSalvar" class="btn-sec">💾 Salvar / Carregar Progresso</button>
         <button type="button" id="btnPausaConfig" class="btn-sec">⚙ Gráficos, Áudio e Controles</button>
         <button type="button" id="btnPausaClima" class="btn-sec">🌦 Alternar Clima / Hora (Teste)</button>

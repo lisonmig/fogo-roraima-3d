@@ -6,6 +6,7 @@
    Fauna 10 Espécies, Áudio 3D, Missões/Coop, Mapa 3D, Salvamento e UI em PT-BR). */
 
 import { carregaDados } from '../gl/dados.js';
+import { loadRoraimaFpsDataset } from '../../ibgl/roraima_state.js';
 import { criaMascara, canvasCor, irregularizaCicatriz } from '../mascara.js';
 import { calculaUmidade, tracadoIgarape } from '../hidro.js';
 import { calculaLeito, leGrade } from '../leito.js';
@@ -75,17 +76,54 @@ function setProgressoCarga(pct, etapaTxt) {
 async function iniciaJogo() {
   var qParams = new URLSearchParams(location.search);
   var regiaoId = qParams.get('id') || '1013596';
-  if ($('selRegiaoInicio')) $('selRegiaoInicio').value = regiaoId;
+  var planoIBGL = null;
+  try {
+    var rawPlanoInit = localStorage.getItem('guardiao_rr_plano_ibgl');
+    if (rawPlanoInit) planoIBGL = JSON.parse(rawPlanoInit);
+  } catch (e) { planoIBGL = null; }
+
+  var latParam = parseFloat(qParams.get('lat'));
+  var lonParam = parseFloat(qParams.get('lon'));
+  var nomeParam = qParams.get('nome') || '';
+  var modoInvestigacaoRR = (Number.isFinite(latParam) && Number.isFinite(lonParam)) ||
+    (qParams.get('plano') === 'ibgl' && planoIBGL && Number.isFinite(planoIBGL.lat) && Number.isFinite(planoIBGL.lon));
+  var targetLat = Number.isFinite(latParam) ? latParam : (planoIBGL && Number.isFinite(planoIBGL.lat) ? planoIBGL.lat : null);
+  var targetLon = Number.isFinite(lonParam) ? lonParam : (planoIBGL && Number.isFinite(planoIBGL.lon) ? planoIBGL.lon : null);
+  var targetName = nomeParam || (planoIBGL && (planoIBGL.nome || planoIBGL.municipio)) || '';
+
+  if ($('selRegiaoInicio') && !modoInvestigacaoRR) $('selRegiaoInicio').value = regiaoId;
 
   var ehTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
   var telaPequena = Math.min(window.innerWidth || 999, window.innerHeight || 999) < 820;
   var modoUltraLeve = qParams.get('leve') === '1';
   var modoLeve = modoUltraLeve || ((ehTouch || telaPequena) && qParams.get('pc') !== '1');
 
-  setProgressoCarga(8, 'Carregando dados topográficos reais de Roraima (' + regiaoId + ')…');
+  setProgressoCarga(
+    8,
+    modoInvestigacaoRR
+      ? ('Carregando relevo real, cicatrizes e passivos de ' + (targetName || 'Roraima') + '…')
+      : ('Carregando dados topográficos reais de Roraima (' + regiaoId + ')…')
+  );
   await cedeTela();
-  var dados = await carregaDados(regiaoId, { sintetico: qParams.get('sintetico') === '1' });
+  var dados = modoInvestigacaoRR
+    ? await loadRoraimaFpsDataset({ lat: targetLat, lon: targetLon, name: targetName })
+    : await carregaDados(regiaoId, { sintetico: qParams.get('sintetico') === '1' });
   var area = dados.area, L = area.lado_m;
+  if (modoInvestigacaoRR) {
+    regiaoId = area.id;
+    if ($('selRegiaoInicio')) {
+      var optRR = document.createElement('option');
+      optRR.value = regiaoId;
+      optRR.textContent = '🔍 IBGL · ' + (dados.placeTitle || dados.municipality || 'Roraima') + ' (' + targetLat.toFixed(4) + ', ' + targetLon.toFixed(4) + ')';
+      $('selRegiaoInicio').prepend(optRR);
+      $('selRegiaoInicio').value = regiaoId;
+    }
+    if ($('selModoInicio')) $('selModoInicio').value = 'investigacao';
+    if ($('fichaSetor') && dados.passives && dados.passives.summary) {
+      var sm = dados.passives.summary;
+      $('fichaSetor').textContent = 'Ponto IBGL: ' + (dados.placeTitle || dados.municipality) + ' · Queimada ' + sm.totalQueimadaHa + ' ha · DETER ' + sm.deterCount + ' · Focos ' + sm.hotspotCount + ' (' + sm.threatLevel + ')';
+    }
+  }
 
   setProgressoCarga(22, 'Processando hidrografia, igarapés e solo amazônico…');
   await cedeTela();
@@ -221,7 +259,17 @@ async function iniciaJogo() {
     if ($('btnFogoPlay')) $('btnFogoPlay').textContent = controleFogo.tocando ? '⏸' : '▶';
     forcaSel = true;
   }
-  defineEstadoFogo('antes', 0.35);
+  var modoInicialFogo = 'antes', faseInicialFogo = 0.35;
+  if (modoInvestigacaoRR && dados.passives && dados.passives.summary) {
+    if (dados.passives.summary.hotspotCount > 0 && area.queimada && area.queimada.length > 0) {
+      modoInicialFogo = 'queimando';
+      faseInicialFogo = 0.45;
+    } else if (area.queimada && area.queimada.length > 0) {
+      modoInicialFogo = 'hoje';
+      faseInicialFogo = 1.0;
+    }
+  }
+  defineEstadoFogo(modoInicialFogo, faseInicialFogo);
 
   var ancoras = criaAncoras(B, campo, TABELA, semente);
   criaTexDossel(gl, campo, L, ancoras);
@@ -281,7 +329,9 @@ async function iniciaJogo() {
   }
 
   var infra3d = null;
-  try { infra3d = criaInfra3d(gl, { alturaFn: function (x, z) { return campo.chao(x, z); }, baseUrl: '../infra/saida/' + encodeURIComponent(area.id || regiaoId) + '/', lado: L, curvatura: false, visivel: true }); R.extras.push(infra3d); } catch (eEx) { console.warn('infra3d:', eEx); }
+  if (!modoInvestigacaoRR) {
+    try { infra3d = criaInfra3d(gl, { alturaFn: function (x, z) { return campo.chao(x, z); }, baseUrl: '../infra/saida/' + encodeURIComponent(area.id || regiaoId) + '/', lado: L, curvatura: false, visivel: true }); R.extras.push(infra3d); } catch (eEx) { console.warn('infra3d:', eEx); }
+  }
 
   try { R.extrasTransp.push(criaChuva(gl, U)); } catch (eEx) { console.warn('chuva:', eEx); }
   var feixesSol = null;
@@ -335,11 +385,36 @@ async function iniciaJogo() {
   for (id0 = 0; id0 < gF.total; id0++) tarefas[OFF_F + id0] = { passo: (function (id) { return function () { var lod = gestF.pedido[id]; if (lod < 0) return true; flora.constroi(id, gF.minX(id), gF.minZ(id), TAM_FINA, lod); gestF.pronto(id, lod); return true; }; })(id0) };
   for (id0 = 0; id0 < gG.total; id0++) tarefas[OFF_G + id0] = { passo: (function (id) { return function () { var lod = gestG.pedido[id]; if (lod < 0) return true; flora.constroi(gF.total + id, gG.minX(id), gG.minZ(id), TAM_GROSSA, 2); gestG.pronto(id, lod); return true; }; })(id0) };
 
+  function encontraPontoSeco(x0, z0) {
+    var x = isFinite(x0) ? x0 : 0, z = isFinite(z0) ? z0 : 0;
+    if (campo.agua(x, z) <= 0.35) return { x: x, z: z };
+    for (var rad = 30; rad <= 360; rad += 30) {
+      for (var a = 0; a < 8; a++) {
+        var ang = (a / 8) * Math.PI * 2;
+        var cx = Math.max(-620, Math.min(620, x + Math.cos(ang) * rad));
+        var cz = Math.max(-620, Math.min(620, z + Math.sin(ang) * rad));
+        if (campo.agua(cx, cz) <= 0.35 && campo.classe(cx, cz) !== 3) return { x: cx, z: cz };
+      }
+    }
+    return { x: x, z: z };
+  }
+
   // Posição inicial e pré-aquecimento
-  jogador.posicionaNoChao(0, 0);
+  var spInicial = encontraPontoSeco(0, 0);
+  jogador.posicionaNoChao(spInicial.x, spInicial.z);
   try { R.aquece(jogador.poseAtual()); } catch (eAq) { console.warn('aquece:', eAq); }
   faunaEco.povoar();
-  combateIA.povoarSetor('campanha', 'normal');
+  if (modoInvestigacaoRR && dados.passives) {
+    missoes.definePassivosRegiao(dados.passives.summary, {
+      nome: dados.placeTitle || targetName,
+      municipio: dados.municipality,
+      lat: area.lat,
+      lon: area.lon
+    });
+    combateIA.povoarSetor('investigacao', 'normal', { passivos: dados.passives, spawnX: spInicial.x, spawnZ: spInicial.z });
+  } else {
+    combateIA.povoarSetor('campanha', 'normal');
+  }
 
   var estadoApp = 'menu'; // 'menu' | 'jogando' | 'pausa'
   var dificuldade = 'normal';
@@ -379,7 +454,7 @@ async function iniciaJogo() {
     faunaEco.restaura(d.fauna);
     if (missoes.desbloqueios.onca12) corpoArmas.desbloqueiaArma('onca12');
     if (missoes.desbloqueios.colete) jogador.estado.vidaMax = 130;
-    combateIA.povoarSetor(missoes.modo(), dificuldade);
+    combateIA.povoarSetor(missoes.modo(), dificuldade, modoInvestigacaoRR && dados.passives ? { passivos: dados.passives, spawnX: jogador.estado.x, spawnZ: jogador.estado.z } : null);
     iniciaSessaoJogavel();
     ui.mostraAviso('Jogo carregado com sucesso!', 3);
   }
@@ -400,15 +475,15 @@ async function iniciaJogo() {
 
   function atualizaBoxPlanoIBGL() {
     if (!$('resumoPlanoIBGL')) return;
-    if (planoIBGL && planoIBGL.regiaoId) {
+    if (planoIBGL && (planoIBGL.regiaoId || isFinite(planoIBGL.lat))) {
       $('resumoPlanoIBGL').classList.remove('oculto');
-      var txt = (planoIBGL.resumo || ('Setor ' + planoIBGL.regiaoId)) +
+      var txt = (planoIBGL.resumo || ('Setor ' + (planoIBGL.regiaoId || regiaoId))) +
         ' · Spawn (' + (planoIBGL.spawnX || 0) + ', ' + (planoIBGL.spawnZ || 0) + ') m';
       if (isFinite(planoIBGL.alvoX) && isFinite(planoIBGL.alvoZ)) {
         txt += ' · Objetivo (' + planoIBGL.alvoX + ', ' + planoIBGL.alvoZ + ') m';
       }
       if ($('txtPlanoIBGL')) $('txtPlanoIBGL').textContent = txt;
-      if ($('selRegiaoInicio') && (!qParams.get('id') || qParams.get('id') === planoIBGL.regiaoId)) {
+      if ($('selRegiaoInicio') && !modoInvestigacaoRR && planoIBGL.regiaoId && (!qParams.get('id') || qParams.get('id') === planoIBGL.regiaoId)) {
         $('selRegiaoInicio').value = planoIBGL.regiaoId;
       }
       if ($('selClimaInicio') && planoIBGL.clima) {
@@ -421,6 +496,20 @@ async function iniciaJogo() {
   }
   atualizaBoxPlanoIBGL();
 
+  function atualizaHudPassivoBadge() {
+    var el = $('hudPassivoInfo');
+    if (!el) return;
+    if (modoInvestigacaoRR && dados.passives && dados.passives.summary) {
+      var s = dados.passives.summary;
+      var tiTxt = (s.tiNames && s.tiNames.length) ? (' · TI: ' + s.tiNames.join(', ')) : '';
+      el.textContent = '📍 ' + (dados.municipality || dados.placeTitle) + ' (' + area.lat.toFixed(3) + ', ' + area.lon.toFixed(3) + ') · Queimada ' + s.totalQueimadaHa + ' ha · DETER ' + s.deterCount + ' · PRODES ' + s.prodesCount + ' · Focos ' + s.hotspotCount + tiTxt;
+      el.classList.remove('oculto');
+    } else {
+      el.classList.add('oculto');
+    }
+  }
+  atualizaHudPassivoBadge();
+
   function aplicaPlanoIBGL(plano) {
     if (!plano) return;
     if (plano.clima) {
@@ -428,9 +517,8 @@ async function iniciaJogo() {
       if (plano.clima !== 'dinamico') clima.defineEstado(plano.clima, true);
     }
     if (isFinite(plano.hora)) clima.defineHora(plano.hora);
-    var sx = isFinite(plano.spawnX) ? plano.spawnX : 0;
-    var sz = isFinite(plano.spawnZ) ? plano.spawnZ : 0;
-    jogador.posicionaNoChao(sx, sz);
+    var sp = encontraPontoSeco(isFinite(plano.spawnX) ? plano.spawnX : 0, isFinite(plano.spawnZ) ? plano.spawnZ : 0);
+    jogador.posicionaNoChao(sp.x, sp.z);
     if (isFinite(plano.alvoX) && isFinite(plano.alvoZ)) {
       mapa3d.defineMarcador({ x: plano.alvoX, z: plano.alvoZ });
     }
@@ -452,23 +540,41 @@ async function iniciaJogo() {
       location.search = '?id=' + encodeURIComponent(regSel);
       return;
     }
-    var modoSel = $('selModoInicio') ? $('selModoInicio').value : 'campanha';
+    var modoSel = $('selModoInicio') ? $('selModoInicio').value : (modoInvestigacaoRR ? 'investigacao' : 'campanha');
     dificuldade = $('selDifInicio') ? $('selDifInicio').value : 'normal';
     var climaSel = $('selClimaInicio') ? $('selClimaInicio').value : 'dinamico';
 
     clima.defineModo(climaSel);
-    jogador.posicionaNoChao(0, 0);
+    var sp = encontraPontoSeco(0, 0);
+    jogador.posicionaNoChao(sp.x, sp.z);
     jogador.estado.vida = 100;
     jogador.estado.estamina = 100;
     jogador.estado.hidratacao = 100;
-    combateIA.povoarSetor(modoSel, dificuldade);
+    if (modoInvestigacaoRR && dados.passives) {
+      missoes.definePassivosRegiao(dados.passives.summary, {
+        nome: dados.placeTitle || targetName,
+        municipio: dados.municipality,
+        lat: area.lat,
+        lon: area.lon
+      });
+    }
+    var sxP = (planoIBGL && isFinite(planoIBGL.spawnX)) ? planoIBGL.spawnX : sp.x;
+    var szP = (planoIBGL && isFinite(planoIBGL.spawnZ)) ? planoIBGL.spawnZ : sp.z;
+    combateIA.povoarSetor(modoSel, dificuldade, modoInvestigacaoRR && dados.passives ? { passivos: dados.passives, spawnX: sxP, spawnZ: szP } : null);
     missoes.iniciaModo(modoSel);
-    if (planoIBGL && String(planoIBGL.regiaoId) === String(regiaoId)) {
+    var planoCompativel = planoIBGL && (
+      String(planoIBGL.regiaoId || '') === String(regiaoId) ||
+      (modoInvestigacaoRR && isFinite(planoIBGL.lat) && Math.abs(planoIBGL.lat - area.lat) < 0.05 && Math.abs(planoIBGL.lon - area.lon) < 0.05)
+    );
+    if (planoCompativel) {
       aplicaPlanoIBGL(planoIBGL);
     }
+    atualizaHudPassivoBadge();
     iniciaSessaoJogavel();
-    if (planoIBGL && String(planoIBGL.regiaoId) === String(regiaoId)) {
-      ui.mostraAviso('Plano IBGL aplicado: ' + (planoIBGL.resumo || regiaoId), 4.0);
+    if (planoCompativel) {
+      ui.mostraAviso('IBGL aplicado: ' + (planoIBGL.resumo || dados.placeTitle || regiaoId), 4.0);
+    } else if (modoInvestigacaoRR) {
+      ui.mostraAviso('🔍 Investigando ' + (dados.placeTitle || dados.municipality) + ' (' + area.lat.toFixed(3) + ', ' + area.lon.toFixed(3) + ')', 4.0);
     }
   }
 
@@ -744,12 +850,16 @@ async function iniciaJogo() {
   if ($('btnConfigMenu')) $('btnConfigMenu').onclick = function () { ui.abreModal('modalConfig'); };
   if ($('btnGuiaMenu')) $('btnGuiaMenu').onclick = function () { ui.atualizaFaunaModal(faunaEco); ui.abreModal('modalFauna'); };
   if ($('btnCoopMenu')) $('btnCoopMenu').onclick = function () { ui.abreModal('modalCoop'); };
-  if ($('btnPlanejarIBGL')) $('btnPlanejarIBGL').onclick = function () {
-    location.href = '../ibgl/index.html?origem=jogo';
-  };
+  function abreMapaIBGLRoraima() {
+    try { salvamento.salvar('auto', serializaJogo()); } catch (e) {}
+    var u = '../ibgl/index.html?origem=jogo&lat=' + area.lat.toFixed(5) + '&lon=' + area.lon.toFixed(5) +
+      '&nome=' + encodeURIComponent(dados.placeTitle || dados.municipality || 'Roraima');
+    location.href = u;
+  }
+  if ($('btnPlanejarIBGL')) $('btnPlanejarIBGL').onclick = abreMapaIBGLRoraima;
   if ($('btnReconIBGL')) $('btnReconIBGL').onclick = function () {
-    var rSel = ($('selRegiaoInicio') && $('selRegiaoInicio').value) ? $('selRegiaoInicio').value : regiaoId;
-    location.href = '../ibgl/playground.html?origem=jogo&setor=' + encodeURIComponent(rSel);
+    location.href = '../ibgl/playground.html?origem=jogo&lat=' + area.lat.toFixed(5) + '&lon=' + area.lon.toFixed(5) +
+      '&nome=' + encodeURIComponent(dados.placeTitle || dados.municipality || 'Roraima');
   };
   if ($('btnLimparPlanoIBGL')) $('btnLimparPlanoIBGL').onclick = function () {
     planoIBGL = null;
@@ -819,6 +929,7 @@ async function iniciaJogo() {
     ui.abreModal('modalInventario');
   };
   if ($('btnHudMapa')) $('btnHudMapa').onclick = function () { ui.abreModal('modalMapa3D'); mapa3d.desenhaMapa3D($('canvasMapa3D'), { jogador: jogador.estado, inimigos: combateIA.inimigos, resgates: missoes.alvosResgate, animais: faunaEco.animais, coop: missoes.coop }); };
+  if ($('btnAbrirIBGLHud')) ligaBotaoMultiTouch($('btnAbrirIBGLHud'), abreMapaIBGLRoraima);
   if ($('btnHudFoto')) $('btnHudFoto').onclick = function () { var on = jogador.alternaModoFoto(); $('hudFoto').classList.toggle('oculto', !on); $('gradeFoto').classList.toggle('oculto', !(on && $('chkGradeFoto').checked)); };
   if ($('btnHudAereo')) $('btnHudAereo').onclick = function () { var on = jogador.alternaCameraAerea(); $('hudFoto').classList.toggle('oculto', !on); };
   if ($('btnHudPausa')) $('btnHudPausa').onclick = alternaPausa;
@@ -827,10 +938,8 @@ async function iniciaJogo() {
   });
 
   if ($('btnRetomar')) $('btnRetomar').onclick = alternaPausa;
-  if ($('btnPausaIBGL')) $('btnPausaIBGL').onclick = function () {
-    salvamento.salvar('auto', serializaJogo());
-    location.href = '../ibgl/index.html?origem=jogo';
-  };
+  if ($('btnVoltarIBGLPausa')) $('btnVoltarIBGLPausa').onclick = abreMapaIBGLRoraima;
+  if ($('btnPausaIBGL')) $('btnPausaIBGL').onclick = abreMapaIBGLRoraima;
   if ($('btnPausaSalvar')) $('btnPausaSalvar').onclick = function () {
     ui.atualizaSaveModal(salvamento, function (slotId) { salvamento.salvar(slotId, serializaJogo()); ui.mostraAviso('Jogo salvo em ' + slotId, 2.5); }, restauraJogo);
     ui.abreModal('modalSave');
@@ -1044,6 +1153,10 @@ async function iniciaJogo() {
     ui.mostraAviso('Viagem rápida concluída!', 2.5);
   };
   if ($('btnExpandirSetor')) $('btnExpandirSetor').onclick = function () {
+    if (modoInvestigacaoRR) {
+      abreMapaIBGLRoraima();
+      return;
+    }
     var regioes = ['1013596', '1001120', '996608', '989572'];
     var prox = regioes[(regioes.indexOf(regiaoId) + 1) % regioes.length];
     location.search = '?id=' + prox;
@@ -1426,7 +1539,7 @@ async function iniciaJogo() {
       setProgressoCarga(100, 'Território pronto!');
       setTimeout(function () {
         if ($('telaCarga')) $('telaCarga').classList.add('oculto');
-        if (qParams.get('plano') === 'ibgl' && qParams.get('auto') === '1' && planoIBGL) {
+        if (qParams.get('plano') === 'ibgl' && qParams.get('auto') === '1' && (modoInvestigacaoRR || planoIBGL)) {
           iniciaNovaMissao();
         } else if ($('menuInicial')) {
           $('menuInicial').classList.remove('oculto');
@@ -1494,7 +1607,10 @@ async function iniciaJogo() {
 
   window.__jogoDiag = {
     modoLeve: modoLeve, modoUltraLeve: modoUltraLeve, ehTouch: ehTouch,
-    nivel: nivel, baseDpr: baseDpr, maxFragTex: maxFragTex, maxCombTex: maxCombTex
+    nivel: nivel, baseDpr: baseDpr, maxFragTex: maxFragTex, maxCombTex: maxCombTex,
+    modoInvestigacaoRR: modoInvestigacaoRR, regiaoId: regiaoId,
+    lat: area.lat, lon: area.lon,
+    passivosResumo: dados.passives ? dados.passives.summary : null
   };
   window.__jogo = {
     clima: clima, jogador: jogador, corpoArmas: corpoArmas, combateIA: combateIA,

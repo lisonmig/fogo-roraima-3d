@@ -109,7 +109,7 @@ export function criaCombateIA(gl, ctx) {
     return campo ? (campo.chao ? campo.chao(x, z) : campo.altura(x, z)) : 0;
   }
 
-  function povoarSetor(modoJogo, dificuldade) {
+  function povoarSetor(modoJogo, dificuldade, opcoes) {
     inimigos.length = 0;
     destrutiveis.length = 0;
     particulas.length = 0;
@@ -125,8 +125,45 @@ export function criaCombateIA(gl, ctx) {
       { x: 40, z: -420, n: 6 }
     ];
 
+    if (opcoes && opcoes.passivos) {
+      var sum = opcoes.passivos.summary || {};
+      var ptsRaw = Array.isArray(opcoes.passivos.primaryPoints)
+        ? opcoes.passivos.primaryPoints
+        : (Array.isArray(sum.primaryPoints) ? sum.primaryPoints : []);
+      var pts = ptsRaw;
+      var sx0 = isFinite(opcoes.spawnX) ? opcoes.spawnX : 0;
+      var sz0 = isFinite(opcoes.spawnZ) ? opcoes.spawnZ : 0;
+      var nivel = sum.threatLevel || 'MODERADA';
+      var afastaDeSpawn = function (ax, az, idx) {
+        var cx = Math.max(-620, Math.min(620, ax));
+        var cz = Math.max(-620, Math.min(620, az));
+        var dx = cx - sx0, dz = cz - sz0, d = Math.hypot(dx, dz);
+        if (d < 75) {
+          var ang = d > 1 ? Math.atan2(dz, dx) : (idx * 1.9 + 0.5);
+          cx = Math.max(-620, Math.min(620, sx0 + Math.cos(ang) * 90));
+          cz = Math.max(-620, Math.min(620, sz0 + Math.sin(ang) * 90));
+        }
+        return { ax: Math.round(cx), az: Math.round(cz) };
+      };
+      if (pts.length > 0) {
+        acampamentos = [];
+        for (var pIdx = 0; pIdx < Math.min(4, pts.length); pIdx++) {
+          var p = pts[pIdx];
+          var pos = afastaDeSpawn(p.x || 0, p.z || 0, pIdx);
+          var nSquad = nivel === 'CRÍTICA' ? 3 : nivel === 'ALTA' ? (pIdx === 0 ? 3 : 2) : 2;
+          acampamentos.push({
+            x: pos.ax, z: pos.az, n: nSquad,
+            tipo: p.tipo || 'passivo', label: p.label || 'Passivo Ambiental'
+          });
+        }
+      } else {
+        var rPos = afastaDeSpawn(sx0 + 170, sz0 - 135, 0);
+        acampamentos = [{ x: rPos.ax, z: rPos.az, n: 2, tipo: 'patrulha', label: 'Patrulha de Borda' }];
+      }
+    }
+
     if (modoJogo === 'exploracao' || modoJogo === 'fotografia') {
-      acampamentos = [{ x: 390, z: -380, n: 2 }];
+      acampamentos = [acampamentos[0] ? Object.assign({}, acampamentos[0], { n: Math.min(2, acampamentos[0].n) }) : { x: 390, z: -380, n: 2 }];
     }
 
     var idSeq = 1;
@@ -134,6 +171,8 @@ export function criaCombateIA(gl, ctx) {
       destrutiveis.push({
         id: idSeq++,
         tipo: 'antena',
+        passivoTipo: ac.tipo || '',
+        passivoLabel: ac.label || '',
         x: ac.x, z: ac.z, y: chao(ac.x, ac.z),
         r: 0.9, h: 3.4, hp: 140, maxHp: 140, destruido: false, explosivo: false
       });
@@ -164,7 +203,8 @@ export function criaCombateIA(gl, ctx) {
         var ez = ac.z + Math.sin(aS) * (7 + s * 2.5);
         inimigos.push({
           id: idSeq++,
-          nome: 'Mercenário Sombra-RR #' + idSeq,
+          nome: (ac.label ? 'Sombra-RR (' + ac.label + ') #' : 'Mercenário Sombra-RR #') + idSeq,
+          passivoLabel: ac.label || '',
           x: ex, z: ez, y: chao(ex, ez),
           homeX: ex, homeZ: ez,
           yaw: aS + Math.PI,

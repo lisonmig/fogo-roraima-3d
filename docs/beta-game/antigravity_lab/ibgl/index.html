@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Guardião RR">
-<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="manifest" href="../manifest_app.webmanifest">
 <link rel="icon" type="image/png" href="../mundo_v2/jogo/icones/icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="../mundo_v2/jogo/icones/icon-180.png">
 <title>IBGL-OPS — Tactical Terrain, Geology &amp; Scripted-Ops Workbench (AO Baliza 1001120)</title>
@@ -170,6 +170,28 @@
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
     font: 700 13px ui-monospace, Consolas, monospace; color: var(--amber);
   }
+  #macroDropBar {
+    position: absolute; top: 34px; left: 50%; transform: translateX(-50%); z-index: 15;
+    display: flex; align-items: center; gap: 7px; max-width: calc(100% - 20px); flex-wrap: wrap;
+    background: rgba(8, 14, 11, 0.94); border: 1px solid var(--cyan); border-radius: 7px;
+    padding: 5px 9px; box-shadow: 0 4px 16px rgba(0,0,0,0.65); font: 600 11px ui-monospace, Consolas, monospace;
+  }
+  #macroDropBar.hidden { display: none; }
+  #btnMacroDescend {
+    background: linear-gradient(135deg,#1d7849,#38b36b); border-color:#84f5b4; color:#fff; font-weight:800;
+  }
+  #btnMacroFps {
+    background: linear-gradient(135deg,#b83b1e,#e86b2a); border-color:#ffba82; color:#fff; font-weight:800;
+  }
+  .insp-passivos-box {
+    padding: 5px 8px; background: #121914; border-bottom: 1px solid rgba(255,140,80,0.35);
+    font: 10.5px/1.35 ui-monospace, Consolas, monospace; color: #ffd4b0;
+  }
+  .sector-step-bar {
+    display: flex; align-items: center; gap: 4px; padding: 6px 8px;
+    background: #0b110e; border-bottom: 1px solid var(--border); flex-wrap: wrap;
+  }
+  .sector-step-bar button { padding: 2px 7px; font-size: 10.5px; min-height: 24px; }
   #loader.hidden { display: none; }
 
   .mobile-only { display: none; }
@@ -289,6 +311,8 @@
       <option value="es">ES</option>
       <option value="zh">中文</option>
     </select>
+    <select id="selSector" aria-label="Setor ou Município de Roraima" style="max-width:205px"></select>
+    <button id="btnMapaRR" type="button" style="border-color:var(--cyan);color:var(--cyan);font-weight:700" title="Abrir Atlas Interativo de Roraima">🗺 Mapa RR</button>
     <div class="sep"></div>
 
     <button type="button" class="active" data-layout="split" data-i18n="layout_split">Split</button>
@@ -299,6 +323,7 @@
     <label style="font-size:10.5px;color:var(--muted)"><span data-i18n="lbl_layer">Layer:</span>
       <select id="selLayer" aria-label="GIS Layer">
         <option value="cbers_sat" data-i18n="layer_cbers">CBERS-4A 2m + Sentinel-2</option>
+        <option value="passivos" data-i18n="layer_passivos">🔥 Passivos Ambientais &amp; Cicatrizes</option>
         <option value="mobility" data-i18n="layer_mobility">Mobility / Trafficability</option>
         <option value="geology" data-i18n="layer_geology">Geology &amp; Pedology</option>
         <option value="slope" data-i18n="layer_slope">Slope Grade (Deg)</option>
@@ -360,6 +385,11 @@
     <div id="viewports">
       <div id="pane3d" class="vp-pane">
         <div id="vp3dTag" class="vp-tag" data-i18n="vp_3d_tag">3D TERRAIN WORKBENCH · COPERNICUS DEM + CBERS-4A 2m</div>
+        <div id="macroDropBar" class="hidden">
+          <span id="macroDropTxt" style="color:#ffd98a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
+          <button id="btnMacroDescend" type="button">🔎 Zoom 4×4 km</button>
+          <button id="btnMacroFps" type="button">🎮 Investigar Aqui (FPS)</button>
+        </div>
         <canvas id="glCanvas"></canvas>
         <canvas id="hudCanvas"></canvas>
         <div id="ibglTouchPad" class="hidden">
@@ -405,6 +435,15 @@
       <span>⚙ PAINEL TÁTICO</span>
       <button id="btnInspectorClose" type="button">✕ Fechar</button>
     </div>
+    <div class="sector-step-bar">
+      <span class="tool-lbl" style="margin-right:2px">RR 4km:</span>
+      <button type="button" data-step="0,-1" title="Mover setor 4 km ao Norte">↑N</button>
+      <button type="button" data-step="0,1" title="Mover setor 4 km ao Sul">↓S</button>
+      <button type="button" data-step="-1,0" title="Mover setor 4 km ao Oeste">←O</button>
+      <button type="button" data-step="1,0" title="Mover setor 4 km ao Leste">→L</button>
+      <button id="btnInspAtlas" type="button" style="margin-left:auto;border-color:var(--cyan);color:var(--cyan)">🗺 Atlas</button>
+    </div>
+    <div id="inspPassivos" class="insp-passivos-box">🔥 Passivos (4×4 km): carregando…</div>
     <div class="tabs">
       <button type="button" class="tab-btn active" data-tab="tabMob" data-i18n="tab_mob">MOBILITY</button>
       <button type="button" class="tab-btn" data-tab="tabGeo" data-i18n="tab_geo">GEOLOGY</button>

@@ -213,15 +213,16 @@ export function createBalizaField({
       const pts = road.pts || [];
       const hw = Math.max(2.5, (road.largura_m || 6.0) * 0.5);
       const clipped = [];
+      const clipPad = Math.max(300, pr * 2);
       for (let k = 0; k < pts.length; k++) {
         const px = pts[k][0], pz = pts[k][1];
-        if (Math.abs(px) <= half + 300 && Math.abs(pz) <= half + 300) {
+        if (Math.abs(px) <= half + clipPad && Math.abs(pz) <= half + clipPad) {
           clipped.push([px, pz]);
         }
         if (k < pts.length - 1) {
           const ax = pts[k][0], az = pts[k][1], bx = pts[k + 1][0], bz = pts[k + 1][1];
-          if ((Math.abs(ax) <= half + 300 && Math.abs(az) <= half + 300) ||
-              (Math.abs(bx) <= half + 300 && Math.abs(bz) <= half + 300)) {
+          if ((Math.abs(ax) <= half + clipPad && Math.abs(az) <= half + clipPad) ||
+              (Math.abs(bx) <= half + clipPad && Math.abs(bz) <= half + clipPad)) {
             roadSegs.push([ax, az, bx, bz, hw]);
           }
         }
@@ -232,8 +233,8 @@ export function createBalizaField({
     });
   }
 
-  const distToStream = buildDistanceField(streamSegs, nr, L, 160);
-  const distToRoad = buildDistanceField(roadSegs, nr, L, 180);
+  const distToStream = buildDistanceField(streamSegs, nr, L, Math.max(160, pr * 2.5));
+  const distToRoad = buildDistanceField(roadSegs, nr, L, Math.max(180, pr * 2.5));
 
   // Carve stream beds gently & compute HAND wetness proxy
   const wetness = new Float32Array(nr * nr);
@@ -243,7 +244,7 @@ export function createBalizaField({
     for (let i = 0; i < nr; i++) {
       const idx = j * nr + i;
       const d = distToStream[idx];
-      if (d < 16) {
+      if (L <= 20000 && d < 16) {
         const u = 1 - d / 16;
         channelCarve[idx] = 1.1 * u * u;
       }
@@ -307,7 +308,7 @@ export function createBalizaField({
       const ci = clamp(Math.floor((i / (nr - 1)) * (nc - 1)), 0, nc - 1);
       const cj = clamp(Math.floor((j / (nr - 1)) * (nc - 1)), 0, nc - 1);
       const cH = canopy10M[cj * nc + ci];
-      const inCbers = Math.abs(wx) <= cbersHalf && Math.abs(wz) <= cbersHalf;
+      const inCbers = Boolean(cbersMeta || cbersImg) && Math.abs(wx) <= cbersHalf && Math.abs(wz) <= cbersHalf;
       let unc = inCbers ? 0.14 : 0.34;
       unc += clamp(cH / 32, 0, 0.45); // Meta/WRI CHM ±2.8 m & Copernicus DEM canopy penetration bias
       if (distToStream[idx] < 24) unc += 0.16; // D8 inferred drainage uncertainty
@@ -357,7 +358,7 @@ export function createBalizaField({
   }
 
   function slopeAndNormal(x, z) {
-    const e = 3.0;
+    const e = Math.max(3.0, pr * 0.25);
     const hx0 = groundHeight(x - e, z);
     const hx1 = groundHeight(x + e, z);
     const hz0 = groundHeight(x, z - e);
@@ -456,12 +457,15 @@ export function createBalizaField({
     };
   }
 
-  // Build 10 m contours cache at 10 m intervals for fast 2D tactical map overlay
-  const contourPolylines = extractContourSegments(groundM, nr, pr, half, baseM, 10);
+  // Build contours cache (10 m for 4km sectors, auto-scaled for high-relief or Macro 3D)
+  const contourStep = L > 20000 ? 200 : (maxY - minY > 380 ? 50 : maxY - minY > 150 ? 25 : 10);
+  const contourPolylines = extractContourSegments(groundM, nr, pr, half, baseM, contourStep);
 
   return {
     area,
-    siteMeta: BALIZA_AO,
+    siteMeta: area.id === '1001120'
+      ? BALIZA_AO
+      : { id: area.id || 'rr', name: area.name || area.id || 'Roraima', lat: area.lat ?? BALIZA_AO.lat, lon: area.lon ?? BALIZA_AO.lon, ladoM: L },
     L,
     half,
     nr,

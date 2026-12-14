@@ -297,6 +297,15 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 #hudObjetivo { width: 100%; padding: 7px 12px; }
 .obj-titulo { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ouro); font-weight: 700; }
 .obj-desc { font-size: 12.5px; font-weight: 600; }
+.obj-passivo {
+  font-size: 10.5px;
+  color: #ffc596;
+  background: rgba(255, 110, 48, 0.14);
+  border: 1px solid rgba(255, 130, 64, 0.35);
+  border-radius: 5px;
+  padding: 3px 6px;
+  margin-top: 3px;
+}
 .obj-prog { font-size: 11.5px; color: var(--verde); margin-top: 2px; }
 
 #hudTopoDir {

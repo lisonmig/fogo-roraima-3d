@@ -7,10 +7,12 @@
 import { createBalizaField, loadBalizaDataset } from './geo_baliza.js';
 
 export const RORAIMA_SECTORS = Object.freeze([
-  { id: '1001120', name: 'São João da Baliza (Jungle + CBERS 2m)', biome: 'Jungle', lat: 0.68987, lon: -59.877369 },
-  { id: '1013596', name: 'Caracaraí (Riverine Jungle & Vereda)', biome: 'Mixed', lat: 1.91007, lon: -61.359077 },
-  { id: '996608', name: 'Bonfim (Savanna / Lavrado + Veredas)', biome: 'Savanna', lat: 2.694524, lon: -60.181692 },
-  { id: '989572', name: 'Normandia (Highland Savanna Ridge)', biome: 'Highland Savanna', lat: 4.138068, lon: -59.949811 }
+  { id: '1001120', name: 'São João da Baliza (Jungle + CBERS 2m)', biome: 'Jungle', lat: 0.68987, lon: -59.877369, baseDir: 'copias_referencia' },
+  { id: '1013596', name: 'Caracaraí (Riverine Jungle & Vereda)', biome: 'Mixed', lat: 1.91007, lon: -61.359077, baseDir: 'copias_referencia' },
+  { id: '996608', name: 'Bonfim (Savanna / Lavrado + Veredas)', biome: 'Savanna', lat: 2.694524, lon: -60.181692, baseDir: 'copias_referencia' },
+  { id: '989572', name: 'Normandia (Highland Savanna Ridge)', biome: 'Highland Savanna', lat: 4.138068, lon: -59.949811, baseDir: 'copias_referencia' },
+  { id: '1013587', name: 'Cantá (Copernicus + WorldCover 4km)', biome: 'Dense Jungle / Transition', lat: 1.94673, lon: -60.37636, baseDir: 'areas_4km' },
+  { id: '996639', name: 'Amajari (Copernicus + WorldCover 4km)', biome: 'Savanna & Vereda', lat: 3.54062, lon: -61.0748, baseDir: 'areas_4km' }
 ]);
 
 export const SYNTHETIC_PRESETS = Object.freeze([
@@ -86,14 +88,16 @@ export async function loadRealSector(sectorId = '1001120') {
   }
 
   const meta = RORAIMA_SECTORS.find((s) => s.id === sectorId) || RORAIMA_SECTORS[0];
-  const baseDados = `../copias_referencia/dados/${meta.id}/`;
+  const baseDados = meta.baseDir === 'areas_4km'
+    ? `../areas_4km/${meta.id}/`
+    : `../copias_referencia/dados/${meta.id}/`;
   const baseCbers = `../cbers2m/saida/${meta.id}/`;
   const baseSolo = `../solo_ia/saida/${meta.id}/`;
   const area = await fetch(baseDados + 'area.json', { cache: 'no-cache' }).then((r) => r.json());
   const nr = area.relevo.n;
   const nc = area.classes.n;
 
-  const loadCbers = meta.id !== '996608';
+  const loadCbers = meta.baseDir !== 'areas_4km' && meta.id !== '996608';
   const [relevo, chao, dossel, dossel10, classes, corImg, cbersMeta, cbersImg, soloMeta, classesV2] = await Promise.all([
     fetchBin(baseDados + area.relevo.arquivo, Int16Array, nr * nr),
     fetchBin(baseDados + area.chao.arquivo, Int16Array, nr * nr).catch(() => null),

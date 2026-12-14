@@ -10,6 +10,7 @@ import {
 } from './skins_pbr.js';
 
 export var MODOS_JOGO = {
+  investigacao: { nome: 'Investigação de Passivo (IBGL)', resumo: 'Investigue queimadas, alertas DETER/PRODES e ameaças no ponto escolhido em Roraima.' },
   campanha: { nome: 'Campanha Cinematográfica', resumo: '5 atos narrativos para defender a fronteira Amazônia-Lavrado em Roraima.' },
   sobrevivencia: { nome: 'Sobrevivência Extrema', resumo: 'Gerencie sede, fadiga, clima severo e emboscadas em Roraima.' },
   exploracao: { nome: 'Exploração Livre', resumo: 'Explore livremente os 2 km² (e outros setores) sem pressão de missão.' },
@@ -152,6 +153,17 @@ export function criaMissoesModos(gl, ctx) {
 
   var dialogoAtual = null;
   var dialogoTimer = 0;
+  var passivoRegiao = null;
+
+  function definePassivosRegiao(summary, meta) {
+    passivoRegiao = {
+      nome: (meta && (meta.nome || meta.municipio)) || 'Roraima',
+      municipio: (meta && meta.municipio) || '',
+      lat: meta && meta.lat,
+      lon: meta && meta.lon,
+      summary: summary || { totalQueimadaHa: 0, deterCount: 0, prodesCount: 0, hotspotCount: 0, tiNames: [], threatLevel: 'BAIXA' }
+    };
+  }
 
   function chao(x, z) {
     return campo ? (campo.chao ? campo.chao(x, z) : campo.altura(x, z)) : 0;
@@ -170,7 +182,17 @@ export function criaMissoesModos(gl, ctx) {
     abates = 0;
     alvosResgate.forEach(function (r) { r.resgatado = false; });
 
-    if (modoAtual === 'cooperativo') {
+    if (modoAtual === 'investigacao' && passivoRegiao) {
+      var sr = passivoRegiao.summary || {};
+      var tiInfo = (sr.tiNames && sr.tiNames.length) ? (' · TI ' + sr.tiNames[0]) : '';
+      mostraDialogo(
+        'Central IBGL · ' + (passivoRegiao.municipio || passivoRegiao.nome),
+        'Ponto inserido! Passivo local: ' + (sr.totalQueimadaHa || 0) + ' ha queimados, ' +
+          (sr.deterCount || 0) + ' alertas DETER, ' + (sr.hotspotCount || 0) + ' focos' + tiInfo +
+          '. Neutralize as bases ilegais na área.',
+        8
+      );
+    } else if (modoAtual === 'cooperativo') {
       ativaParceiroIA(true);
       mostraDialogo('Base Boa Vista', 'Modo Cooperativo ativo! Parceiro tático acompanhando na retaguarda.', 6);
     } else if (modoAtual === 'campanha') {
@@ -321,6 +343,24 @@ export function criaMissoesModos(gl, ctx) {
 
   function objetivoAtual(combate) {
     var c = combate ? combate.contaAtivos() : { inimigosAtivos: 0, inimigosTotal: 0, antenasAtivas: 0 };
+    if (modoAtual === 'investigacao') {
+      var pr = passivoRegiao || {};
+      var s = pr.summary || {};
+      var locNome = pr.nome || 'Roraima';
+      var temPassivos = (s.totalQueimadaHa || 0) > 0 || (s.deterCount || 0) > 0 || (s.hotspotCount || 0) > 0;
+      var desc = temPassivos
+        ? ('Passivo real: ' + (s.totalQueimadaHa || 0) + ' ha queimados · ' + (s.deterCount || 0) + ' DETER · ' + (s.hotspotCount || 0) + ' focos. Neutralize a operação ilegal.')
+        : 'Área sem cicatrizes recentes — Verifique relevo, fauna e patrulha local.';
+      var prog = (c.antenasAtivas > 0 || c.inimigosAtivos > 0)
+        ? (c.inimigosAtivos + ' hostis · ' + c.antenasAtivas + ' bases no passivo')
+        : '✓ Setor investigado e seguro! Volte ao IBGL para novo ponto.';
+      return {
+        titulo: '🔍 Passivo · ' + locNome,
+        desc: desc,
+        prog: prog,
+        alvo: posAntenaAtiva(combate) || posInimigoAtivo(combate)
+      };
+    }
     if (modoAtual === 'campanha') {
       if (atoCampanha === 1 && antenasDestruidas < 1) {
         return { titulo: 'Ato 1 · Sinal Clandestino', desc: 'Destrua pelo menos 1 antena ilegal da Sombra-RR.', prog: antenasDestruidas + ' / 1 antena', alvo: posAntenaAtiva(combate) };
@@ -567,6 +607,7 @@ export function criaMissoesModos(gl, ctx) {
     tentaInteragir: tentaInteragir,
     autoColetaProxima: autoColetaProxima,
     promptProximo: promptProximo,
+    definePassivosRegiao: definePassivosRegiao,
     objetivoAtual: objetivoAtual,
     ativaParceiroIA: ativaParceiroIA,
     conectaCanalCoop: conectaCanalCoop,

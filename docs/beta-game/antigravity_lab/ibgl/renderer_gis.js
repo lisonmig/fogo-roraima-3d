@@ -269,6 +269,8 @@ uniform float uRainAcc;
 uniform float uRainMmH;
 uniform float uWetSheen;
 uniform float uSeason;
+uniform float uGridStep;
+uniform float uContourStep;
 
 void main() {
   vec3 N = normalize(vNorm);
@@ -356,17 +358,19 @@ void main() {
     lit = mix(lit, reflCol, puddleMask * clamp(0.18 + pFres * 0.66, 0.0, 0.78)) + uLightCol * pSpec;
   }
 
-  // Subtle 10m topographic contours attenuated cleanly at grazing angles so flat savanna never streaks
+  // Subtle topographic contours attenuated cleanly at grazing angles so flat savanna never streaks
   float grazeFade = clamp(1.0 - smoothstep(0.5, 4.5, length(fwidth(vWorld.xz))), 0.0, 1.0);
+  float cInv = 1.0 / max(1.0, uContourStep);
   if (uShowContours > 0.5 && grazeFade > 0.05) {
-    float f10 = abs(fract(vElevASL * 0.1 - 0.5) - 0.5) / max(fwidth(vElevASL * 0.1), 0.018);
+    float f10 = abs(fract(vElevASL * cInv - 0.5) - 0.5) / max(fwidth(vElevASL * cInv), 0.018);
     float line10 = (1.0 - smoothstep(0.0, 1.45, f10)) * grazeFade;
     lit = mix(lit, uVisualGrade > 0.5 ? vec3(0.88, 0.65, 0.25) : vec3(0.025, 0.022, 0.015), line10 * (uVisualGrade > 0.5 ? 0.34 : 0.28));
   }
 
-  // Subtle 500m tactical grid faded cleanly at distance
+  // Subtle tactical grid faded cleanly at distance
+  float gStep = max(10.0, uGridStep);
   if (uShowGrid > 0.5 && grazeFade > 0.05) {
-    vec2 g = abs(fract(vWorld.xz / 500.0 - 0.5) - 0.5) / max(fwidth(vWorld.xz / 500.0), 0.002);
+    vec2 g = abs(fract(vWorld.xz / gStep - 0.5) - 0.5) / max(fwidth(vWorld.xz / gStep), 0.002);
     float gLine = (1.0 - smoothstep(0.0, 1.35, min(g.x, g.y))) * grazeFade;
     lit = mix(lit, uVisualGrade > 0.5 ? vec3(0.26, 0.78, 0.74) : vec3(0.28, 0.62, 0.78), gLine * (uVisualGrade > 0.5 ? 0.32 : 0.24));
   }
@@ -417,6 +421,7 @@ uniform float uShowGrid;
 uniform float uShowCbersFootprint;
 uniform float uCamModeId; // 0=orbital, 1=drone, 2=ground
 uniform float uShowTrees;
+uniform float uGridStep;
 
 void main() {
   // Smoothly dissolve CHM mesh near camera when real 3D biome trees are active in Drone (84..116m) or Ground (72..102m)
@@ -493,8 +498,9 @@ void main() {
     + albedo * applyHeadlamp(vWorld, N);
 
   if (uShowGrid > 0.5) {
+    float gStep = max(10.0, uGridStep);
     float graze = clamp(1.0 - smoothstep(0.5, 4.5, length(fwidth(vWorld.xz))), 0.0, 1.0);
-    vec2 g = abs(fract(vWorld.xz / 500.0 - 0.5) - 0.5) / max(fwidth(vWorld.xz / 500.0), 0.002);
+    vec2 g = abs(fract(vWorld.xz / gStep - 0.5) - 0.5) / max(fwidth(vWorld.xz / gStep), 0.002);
     float gLine = (1.0 - smoothstep(0.0, 1.35, min(g.x, g.y))) * graze;
     lit = mix(lit, vec3(0.28, 0.62, 0.78), gLine * 0.26);
   }
@@ -1576,21 +1582,26 @@ export function createGisRenderer(canvas) {
     const len = Math.hypot(dir[0], dir[1], dir[2]) || 1;
     dir[0] /= len; dir[1] /= len; dir[2] /= len;
 
+    const effExag = vertExag * (field.macroVertBoost || 1.0);
     const surfHeight = (x, z) => {
-      const gh = field.groundHeight(x, z) * vertExag;
-      if (!includeCanopy) return gh;
+      const gh = field.groundHeight(x, z) * effExag;
+      if (!includeCanopy || field.isStateMacro) return gh;
       const chm = field.canopyHeight(x, z);
       return gh + (chm >= 1.2 ? chm : 0);
     };
 
     const eye = lastCamAxes.eye;
-    let prevT = 2;
-    for (let t = 4; t <= 7500; t += Math.max(8, t * 0.02)) {
+    const worldL = field.L || 4000;
+    const maxT = Math.max(7500, worldL * 2.8);
+    const minStep = worldL > 20000 ? worldL / 260 : 8;
+    const pad = worldL > 20000 ? worldL * 0.04 : 50;
+    let prevT = minStep * 0.25;
+    for (let t = minStep * 0.5; t <= maxT; t += Math.max(minStep, t * 0.02)) {
       const px = eye[0] + dir[0] * t;
       const py = eye[1] + dir[1] * t;
       const pz = eye[2] + dir[2] * t;
-      if (Math.abs(px) > field.half + 50 || Math.abs(pz) > field.half + 50) {
-        if (t > 4000) break;
+      if (Math.abs(px) > field.half + pad || Math.abs(pz) > field.half + pad) {
+        if (t > maxT * 0.65) break;
         continue;
       }
       if (py - surfHeight(px, pz) <= 0) {
@@ -1616,19 +1627,23 @@ export function createGisRenderer(canvas) {
     if (!field) return null;
     const eye = lastCamAxes.eye;
     const dir = lastCamAxes.forward;
+    const effExag = vertExag * (field.macroVertBoost || 1.0);
+    const worldL = field.L || 4000;
+    const maxT = Math.max(2800, worldL * 2.2);
+    const minStep = worldL > 20000 ? worldL / 260 : 5;
     const surfHeight = (x, z) => {
-      const gh = field.groundHeight(x, z) * vertExag;
-      if (!includeCanopy) return gh;
+      const gh = field.groundHeight(x, z) * effExag;
+      if (!includeCanopy || field.isStateMacro) return gh;
       if (skipCanopyRadius > 0 && Math.hypot(x - eye[0], z - eye[2]) < skipCanopyRadius) return gh;
       const chm = field.canopyHeight(x, z);
       return gh + (chm >= 1.2 ? chm : 0);
     };
-    let prevT = 2;
-    for (let t = 4; t <= 2800; t += Math.max(5, t * 0.02)) {
+    let prevT = minStep * 0.4;
+    for (let t = minStep; t <= maxT; t += Math.max(minStep, t * 0.02)) {
       const px = eye[0] + dir[0] * t;
       const py = eye[1] + dir[1] * t;
       const pz = eye[2] + dir[2] * t;
-      if (Math.abs(px) > field.half + 20 || Math.abs(pz) > field.half + 20) continue;
+      if (Math.abs(px) > field.half + Math.max(20, worldL * 0.02) || Math.abs(pz) > field.half + Math.max(20, worldL * 0.02)) continue;
       if (py - surfHeight(px, pz) <= 0) {
         let lo = prevT, hi = t;
         for (let k = 0; k < 9; k++) {
@@ -1655,13 +1670,16 @@ export function createGisRenderer(canvas) {
     return null;
   }
 
-  function bindCommonUniforms(prog, eye, camAxes, envState, atmo, opticalModeId, camMode, visualGradeId, mistHeight = 20, mistDensity = 0) {
+  function bindCommonUniforms(prog, eye, camAxes, envState, atmo, opticalModeId, camMode, visualGradeId, mistHeight = 20, mistDensity = 0, worldL = 4000) {
     const u = prog.u;
-    const fogHalf = camMode === 'ground'
-      ? Math.max(180, atmo.fogHalfDist)
-      : camMode === 'drone'
-        ? Math.max(1150, atmo.fogHalfDist * 2.4)
-        : Math.max(7200, atmo.fogHalfDist * 8.5);
+    const isMacro = worldL > 20000;
+    const fogHalf = isMacro
+      ? Math.max(worldL * 4.0, 2500000)
+      : camMode === 'ground'
+        ? Math.max(180, atmo.fogHalfDist)
+        : camMode === 'drone'
+          ? Math.max(1150, atmo.fogHalfDist * 2.4)
+          : Math.max(7200, atmo.fogHalfDist * 8.5);
     if (u.uNoiseTex) gl.uniform1i(u.uNoiseTex, 1);
     if (u.uVP) gl.uniformMatrix4fv(u.uVP, false, vp);
     if (u.uCamPos) gl.uniform3f(u.uCamPos, eye[0], eye[1], eye[2]);
@@ -1699,9 +1717,12 @@ export function createGisRenderer(canvas) {
     gl.disable(gl.BLEND);
     gl.disable(gl.CULL_FACE);
 
+    const worldL = field.L || 4000;
+    const isMacro = worldL > 20000 || Boolean(field.isStateMacro);
+    const effVertExag = (opts.vertExag || 1.0) * (field.macroVertBoost || 1.0);
     const fov = ((opts.fovDeg || 56) * Math.PI) / 180;
     const aspect = w / Math.max(1, h);
-    perspective(proj, fov, aspect, 0.5, 9500);
+    perspective(proj, fov, aspect, isMacro ? Math.max(150, worldL * 0.0003) : 0.5, Math.max(9500, worldL * 3.8));
 
     const eye = [cam.eyeX, cam.eyeY, cam.eyeZ];
     const camAxes = buildViewProj(vp, proj, eye, cam.yaw, cam.pitch, cam.roll || 0);
@@ -1713,9 +1734,9 @@ export function createGisRenderer(canvas) {
     const windX = atmo.windVec ? atmo.windVec[0] : (envState.effectiveWind || 2);
     const windZ = atmo.windVec ? atmo.windVec[1] : 0.5;
     const pPos = opts.playerPos || eye;
-    const agl = Math.max(0, eye[1] / Math.max(0.5, opts.vertExag || 1) - field.groundHeight(eye[0], eye[2]));
-    const mistHeight = ((field.minY ?? 0) + (atmo.mistLayerHeight || 22) * 0.55) * (opts.vertExag || 1.0);
-    const mistDensity = opts.camMode === 'orbital'
+    const agl = Math.max(0, eye[1] / Math.max(0.5, effVertExag) - field.groundHeight(eye[0], eye[2]));
+    const mistHeight = ((field.minY ?? 0) + (atmo.mistLayerHeight || 22) * 0.55) * effVertExag;
+    const mistDensity = (isMacro || opts.camMode === 'orbital')
       ? 0
       : Math.min(
           1,
@@ -1724,7 +1745,9 @@ export function createGisRenderer(canvas) {
             (envState.rainAccumulation || 0) * 0.45 +
             Math.max(0, 1 - Math.max(0, atmo.sunElevDeg || 45) / 28) * (atmo.daylight || 0) * 0.40
         );
-    const bindProg = (prog) => bindCommonUniforms(prog, eye, camAxes, envState, atmo, optId, opts.camMode, gradeId, mistHeight, mistDensity);
+    const bindProg = (prog) => bindCommonUniforms(prog, eye, camAxes, envState, atmo, optId, opts.camMode, gradeId, mistHeight, mistDensity, worldL);
+    const gridStep = worldL > 100000 ? 100000 : worldL > 20000 ? 10000 : 500;
+    const contourStep = isMacro ? 200 : 10;
 
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, procTex.noiseTex);
 
@@ -1734,7 +1757,7 @@ export function createGisRenderer(canvas) {
     let draws = 0, tris = 0;
 
     // 0. Savanna & Vereda Curved Bunchgrass Carpet (early-Z before terrain!)
-    if (opts.showTrees && agl < 110) {
+    if (!isMacro && opts.showTrees && agl < 110) {
       const renderGrass = (res, bladeW, maxD) => {
         if (res.instCount <= 0) return;
         gl.useProgram(pGrass.p);
@@ -1744,7 +1767,7 @@ export function createGisRenderer(canvas) {
         gl.uniform1f(pGrass.u.uWorldHalf, field.half || 2000);
         gl.uniform1f(pGrass.u.uBladeWidth, bladeW);
         gl.uniform1f(pGrass.u.uMaxDist, maxD);
-        gl.uniform1f(pGrass.u.uVertExag, opts.vertExag || 1.0);
+        gl.uniform1f(pGrass.u.uVertExag, effVertExag);
         gl.uniform2f(pGrass.u.uWind, windX, windZ);
         gl.uniform3f(pGrass.u.uPlayerPos, pPos[0], pPos[1], pPos[2]);
         gl.uniform1f(pGrass.u.uSeason, envState.seasonIndex ?? 0.5);
@@ -1769,24 +1792,26 @@ export function createGisRenderer(canvas) {
       gl.uniform1i(pTerrain.u.uOverlayTex, 3);
       gl.uniform1i(pTerrain.u.uLitterTex, 4);
       gl.uniform1f(pTerrain.u.uHasSat, hasSat);
-      gl.uniform1f(pTerrain.u.uHasCbers, hasCbers);
+      gl.uniform1f(pTerrain.u.uHasCbers, isMacro ? 0.0 : hasCbers);
       gl.uniform1f(pTerrain.u.uOverlayAlpha, opts.overlayAlpha ?? 0.65);
       gl.uniform1f(pTerrain.u.uShowContours, opts.showContours ? 1.0 : 0.0);
       gl.uniform1f(pTerrain.u.uShowGrid, opts.showGrid ? 1.0 : 0.0);
-      gl.uniform1f(pTerrain.u.uShowCbersFootprint, hasCbers && opts.showCbersBox ? 1.0 : 0.0);
-      gl.uniform1f(pTerrain.u.uVertExag, opts.vertExag || 1.0);
+      gl.uniform1f(pTerrain.u.uShowCbersFootprint, !isMacro && hasCbers && opts.showCbersBox ? 1.0 : 0.0);
+      gl.uniform1f(pTerrain.u.uVertExag, effVertExag);
       gl.uniform1f(pTerrain.u.uBaseM, field.baseM || 0);
       gl.uniform1f(pTerrain.u.uRainAcc, envState.rainAccumulation || 0);
       gl.uniform1f(pTerrain.u.uRainMmH, envState.rainMmH || 0);
       gl.uniform1f(pTerrain.u.uWetSheen, atmo.wetSheen || 0);
       gl.uniform1f(pTerrain.u.uSeason, envState.seasonIndex ?? 0.5);
+      gl.uniform1f(pTerrain.u.uGridStep, gridStep);
+      gl.uniform1f(pTerrain.u.uContourStep, contourStep);
       gl.bindVertexArray(terrainVao);
       gl.drawElements(gl.TRIANGLES, terrainIdxCount, gl.UNSIGNED_INT, 0);
       draws++; tris += terrainIdxCount / 3;
     }
 
     // 1B. Solid Grounded 3D CHM Canopy Volume (with IGN handoff to real 3D trees in Drone & Ground)
-    if (canopyVao && canopyIdxCount > 0 && opts.showCanopy3D) {
+    if (!isMacro && canopyVao && canopyIdxCount > 0 && opts.showCanopy3D) {
       gl.useProgram(pCanopy.p);
       bindProg(pCanopy);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, satTex);
@@ -1802,20 +1827,21 @@ export function createGisRenderer(canvas) {
       gl.uniform1f(pCanopy.u.uShowCbersFootprint, hasCbers && opts.showCbersBox ? 1.0 : 0.0);
       gl.uniform1f(pCanopy.u.uCamModeId, camModeId);
       gl.uniform1f(pCanopy.u.uShowTrees, opts.showTrees ? 1.0 : 0.0);
-      gl.uniform1f(pCanopy.u.uVertExag, opts.vertExag || 1.0);
+      gl.uniform1f(pCanopy.u.uVertExag, effVertExag);
+      gl.uniform1f(pCanopy.u.uGridStep, gridStep);
       gl.bindVertexArray(canopyVao);
       gl.drawElements(gl.TRIANGLES, canopyIdxCount, gl.UNSIGNED_INT, 0);
       draws++; tris += canopyIdxCount / 3;
     }
 
     // 1C. Multi-Species Curved Botanical Forest, Palms & 3D Understory
-    if (opts.showTrees && agl < 380) {
+    if (!isMacro && opts.showTrees && agl < 380) {
       if (branchRes.instCount > 0) {
         gl.useProgram(pBranch.p);
         bindProg(pBranch);
         gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, procTex.barkTex);
         gl.uniform1i(pBranch.u.uBarkTex, 4);
-        gl.uniform1f(pBranch.u.uVertExag, opts.vertExag || 1.0);
+        gl.uniform1f(pBranch.u.uVertExag, effVertExag);
         gl.uniform2f(pBranch.u.uWind, windX, windZ);
         gl.bindVertexArray(branchRes.vao);
         gl.drawElementsInstanced(gl.TRIANGLES, branchRes.idxCount, gl.UNSIGNED_SHORT, 0, branchRes.instCount);
@@ -1824,7 +1850,7 @@ export function createGisRenderer(canvas) {
 
       gl.useProgram(pCrown.p);
       bindProg(pCrown);
-      gl.uniform1f(pCrown.u.uVertExag, opts.vertExag || 1.0);
+      gl.uniform1f(pCrown.u.uVertExag, effVertExag);
       gl.uniform2f(pCrown.u.uWind, windX, windZ);
       gl.uniform1f(pCrown.u.uSeason, envState.seasonIndex ?? 0.5);
       for (const cr of crownResList) {
@@ -1837,7 +1863,7 @@ export function createGisRenderer(canvas) {
       if (agl < 130) {
         gl.useProgram(pUnder.p);
         bindProg(pUnder);
-        gl.uniform1f(pUnder.u.uVertExag, opts.vertExag || 1.0);
+        gl.uniform1f(pUnder.u.uVertExag, effVertExag);
         gl.uniform2f(pUnder.u.uWind, windX, windZ);
         gl.uniform3f(pUnder.u.uPlayerPos, pPos[0], pPos[1], pPos[2]);
         for (const ur of underResList) {
@@ -1878,8 +1904,8 @@ export function createGisRenderer(canvas) {
     if (waterVao) {
       gl.useProgram(pWater.p);
       bindProg(pWater);
-      gl.uniform1f(pWater.u.uVertExag, opts.vertExag || 1.0);
-      gl.uniform1f(pWater.u.uWaterLift, (envState.waterTableOffsetM || 0) * 0.65 + (envState.rainAccumulation || 0) * 0.22);
+      gl.uniform1f(pWater.u.uVertExag, effVertExag);
+      gl.uniform1f(pWater.u.uWaterLift, isMacro ? 0.0 : (envState.waterTableOffsetM || 0) * 0.65 + (envState.rainAccumulation || 0) * 0.22);
       gl.uniform1f(pWater.u.uRainMmH, envState.rainMmH || 0);
       gl.bindVertexArray(waterVao);
       gl.drawElements(gl.TRIANGLES, terrainIdxCount, gl.UNSIGNED_INT, 0);
@@ -1888,7 +1914,7 @@ export function createGisRenderer(canvas) {
 
     // 4. Volumetric Rainforest Sunbeams (Ground Patrol inside forest during day)
     const sunY = atmo.lightDir[1];
-    if (opts.camMode === 'ground' && opts.showTrees && optId < 0.5 && gradeId < 0.5 && sunY > 0.12 && sunY < 0.88 && (envState.cloudCover || 0) < 0.85) {
+    if (!isMacro && opts.camMode === 'ground' && opts.showTrees && optId < 0.5 && gradeId < 0.5 && sunY > 0.12 && sunY < 0.88 && (envState.cloudCover || 0) < 0.85) {
       const step = 10;
       const gx0 = Math.floor(eye[0] / step);
       const gz0 = Math.floor(eye[2] / step);
@@ -1936,7 +1962,7 @@ export function createGisRenderer(canvas) {
       gl.depthMask(true);
       gl.useProgram(pLine.p);
       gl.uniformMatrix4fv(pLine.u.uVP, false, vp);
-      gl.uniform1f(pLine.u.uVertExag, opts.vertExag || 1.0);
+      gl.uniform1f(pLine.u.uVertExag, effVertExag);
       gl.bindVertexArray(lineVao);
       gl.drawArrays(gl.LINES, 0, lineVertCount);
       draws++;
@@ -1944,7 +1970,7 @@ export function createGisRenderer(canvas) {
     }
 
     // 6. Rain Streaks
-    if (atmo.localRainVisible > 0.12 && opts.camMode === 'ground') {
+    if (!isMacro && atmo.localRainVisible > 0.12 && opts.camMode === 'ground') {
       const rainInt = Math.min(1, atmo.localRainVisible / 12);
       const nDrops = Math.round(MAX_RAIN * (0.22 + 0.78 * rainInt));
       gl.useProgram(pRain.p);

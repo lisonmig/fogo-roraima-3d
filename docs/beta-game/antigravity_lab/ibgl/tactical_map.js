@@ -21,7 +21,7 @@ export function createTacticalMap2D(canvas) {
       bctx.fillStyle = '#1d2b1f';
       bctx.fillRect(0, 0, N, N);
     }
-    if (field.cbersImg) {
+    if (field.cbersImg && !field.isStateMacro) {
       // CBERS-4A 2m covers central 1600x1600m inside 4000x4000m (40% = 160px centered)
       const sz = (1600 / field.L) * N;
       const off = (N - sz) * 0.5;
@@ -132,12 +132,15 @@ export function createTacticalMap2D(canvas) {
       ctx.stroke();
     }
 
-    // 500m UTM/Tactical grid
+    // Adaptive UTM/Tactical grid (500 m for 4km sectors, 10 km or 100 km for Macro/Regional)
     if (state.showGrid) {
+      const gridStep = field.L > 100000 ? 100000 : field.L > 20000 ? 10000 : 500;
+      const startM = Math.ceil((-field.half + gridStep * 0.25) / gridStep) * gridStep;
+      const endM = Math.floor((field.half - gridStep * 0.25) / gridStep) * gridStep;
       ctx.strokeStyle = 'rgba(110, 215, 255, 0.25)';
       ctx.lineWidth = 0.9;
       ctx.beginPath();
-      for (let m = -1500; m <= 1500; m += 500) {
+      for (let m = startM; m <= endM; m += gridStep) {
         const [gx0, gy0] = worldToPx(m, -field.half, field, vp);
         const [gx1, gy1] = worldToPx(m, field.half, field, vp);
         ctx.moveTo(gx0, gy0); ctx.lineTo(gx1, gy1);
@@ -146,6 +149,58 @@ export function createTacticalMap2D(canvas) {
         ctx.moveTo(hx0, hy0); ctx.lineTo(hx1, hy1);
       }
       ctx.stroke();
+    }
+
+    // 15 Roraima Municipality Boundaries (Statewide Macro 3D mode)
+    if (Array.isArray(field.municipalityPolylines) && field.municipalityPolylines.length) {
+      ctx.strokeStyle = 'rgba(126, 240, 176, 0.62)';
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      field.municipalityPolylines.forEach((mp) => {
+        const pts = mp.pts || [];
+        pts.forEach((p, idx) => {
+          const [px, py] = worldToPx(p[0], p[1], field, vp);
+          if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        });
+      });
+      ctx.stroke();
+    }
+
+    // Real Environmental Passives Overlay Vectors (INPE Burn Scars, DETER, TIs, Active Hotspots)
+    if (field.passives && state.layer !== 'cbers_sat') {
+      const drawPolySet = (list, stroke, lineW, dash = null) => {
+        if (!Array.isArray(list) || !list.length) return;
+        ctx.save();
+        if (dash) ctx.setLineDash(dash);
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = lineW;
+        ctx.beginPath();
+        for (let i = 0; i < list.length; i++) {
+          const pts = list[i].pts;
+          if (!pts || pts.length < 3) continue;
+          for (let k = 0; k < pts.length; k++) {
+            const [px, py] = worldToPx(pts[k][0], pts[k][1], field, vp);
+            if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+        }
+        ctx.stroke();
+        ctx.restore();
+      };
+      drawPolySet(field.passives.tiRings, 'rgba(62, 242, 200, 0.85)', 1.3, [4, 3]);
+      drawPolySet(field.passives.deterRings, 'rgba(235, 102, 255, 0.88)', 1.2);
+      drawPolySet(field.passives.queimRings, 'rgba(255, 152, 66, 0.90)', 1.2);
+      drawPolySet(field.passives.inpeRings, 'rgba(255, 72, 48, 0.95)', 1.5);
+      if (Array.isArray(field.passives.hotspots)) {
+        ctx.fillStyle = '#ffe954';
+        ctx.strokeStyle = '#ff3824';
+        ctx.lineWidth = 1.1;
+        for (let i = 0; i < field.passives.hotspots.length; i++) {
+          const h = field.passives.hotspots[i];
+          const [hx, hy] = worldToPx(h.x, h.z, field, vp);
+          ctx.beginPath(); ctx.arc(hx, hy, 3.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+      }
     }
 
     // OSM Roads
@@ -261,9 +316,11 @@ export function createTacticalMap2D(canvas) {
     ctx.lineWidth = 1;
     ctx.strokeRect(vp.x0, vp.y0, vp.size, vp.size);
 
-    const kmPx = (1000 / field.L) * vp.size;
+    const scaleM = field.L > 100000 ? 100000 : field.L > 20000 ? 10000 : 1000;
+    const kmPx = (scaleM / field.L) * vp.size;
+    const scaleTxt = scaleM >= 10000 ? `${scaleM / 1000} km · N↑` : (t ? t('map_scale_north') : '1 km · N↑');
     ctx.fillStyle = 'rgba(10, 15, 12, 0.85)';
-    ctx.fillRect(vp.x0 + 8, vp.y0 + vp.size - 24, kmPx + 16, 18);
+    ctx.fillRect(vp.x0 + 8, vp.y0 + vp.size - 24, Math.max(76, kmPx + 16), 18);
     ctx.strokeStyle = '#ffd98a';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -272,7 +329,7 @@ export function createTacticalMap2D(canvas) {
     ctx.stroke();
     ctx.fillStyle = '#ffd98a';
     ctx.font = '700 10px ui-monospace, Consolas, monospace';
-    ctx.fillText(t ? t('map_scale_north') : '1 km · N↑', vp.x0 + 14, vp.y0 + vp.size - 15);
+    ctx.fillText(scaleTxt, vp.x0 + 14, vp.y0 + vp.size - 15);
   }
 
   function drawPin(ctx2, x, y, color, label) {

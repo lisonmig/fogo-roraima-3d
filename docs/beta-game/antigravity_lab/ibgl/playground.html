@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Guardião RR">
-<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="manifest" href="../manifest_app.webmanifest">
 <link rel="icon" type="image/png" href="../mundo_v2/jogo/icones/icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="../mundo_v2/jogo/icones/icon-180.png">
 <title>IBGL-SANDBOX — Separated Terrain Exploration &amp; Navigation Playground</title>
@@ -110,6 +110,16 @@
     position: fixed; inset: 0; z-index: 90; background: #070b09;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
     font: 700 13px ui-monospace, Consolas, monospace; color: var(--amber);
+  }
+  #macroDropBar {
+    position: absolute; top: 34px; left: 50%; transform: translateX(-50%); z-index: 15;
+    display: flex; align-items: center; gap: 7px; max-width: calc(100% - 20px);
+    background: rgba(8, 14, 11, 0.92); border: 1px solid var(--cyan); border-radius: 7px;
+    padding: 5px 9px; box-shadow: 0 4px 16px rgba(0,0,0,0.65); font: 600 11px ui-monospace, Consolas, monospace;
+  }
+  #macroDropBar.hidden { display: none; }
+  #btnMacroDescend {
+    background: linear-gradient(135deg,#1d7849,#38b36b); border-color:#84f5b4; color:#fff; font-weight:800;
   }
   #loader.hidden { display: none; }
 
@@ -226,6 +236,7 @@
       </select>
     </label>
     <button id="btnNewSeed" type="button" data-i18n="sb_new_seed">🎲 New Seed</button>
+    <button id="btnMapaRR" type="button" style="border-color:var(--cyan);color:var(--cyan);font-weight:700" title="Abrir Atlas Interativo de Roraima">🗺 Mapa RR</button>
     <div class="sep"></div>
 
     <select id="selCamMode" aria-label="Camera Mode">
@@ -240,6 +251,7 @@
     </select>
     <select id="selLayer" aria-label="Tactical Overlay Layer">
       <option value="none" data-i18n="lbl_ov_none">None (Sat Only)</option>
+      <option value="passivos" data-i18n="layer_passivos">🔥 Passivos Ambientais &amp; Cicatrizes</option>
       <option value="mobility" data-i18n="layer_mobility">Mobility / Trafficability</option>
       <option value="geology" data-i18n="layer_geology">Geology & Pedology</option>
       <option value="slope" data-i18n="layer_slope">Slope Grade (Deg)</option>
@@ -264,6 +276,11 @@
 
   <main id="stage">
     <div id="vpTag">IBGL-SANDBOX · 1001120</div>
+    <div id="macroDropBar" class="hidden" style="flex-wrap:wrap">
+      <span id="macroDropTxt" style="color:#ffd98a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
+      <button id="btnMacroDescend" type="button">🔎 Zoom 4×4 km</button>
+      <button id="btnMacroFps" type="button" style="background:linear-gradient(135deg,#b83b1e,#e86b2a);border-color:#ffba82;color:#fff;font-weight:800">🎮 Investigar Aqui (FPS)</button>
+    </div>
     <canvas id="glCanvas"></canvas>
     <canvas id="hudCanvas"></canvas>
     <div id="miniMapWrap">
