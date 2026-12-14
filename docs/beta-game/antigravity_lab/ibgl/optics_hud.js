@@ -1,6 +1,7 @@
 /* ibgl/optics_hud.js — Tactical Optics HUD Overlay (Compass Tape, Laser Rangefinder, 1x/4x/8x Zoom Vignette, NVG/FLIR Framing, Gait & Provenance) */
 
 import { isMobileDevice } from './mobile_touch.js';
+import { RORAIMA_MUNICIPALITIES, lonLatToLocalMeters } from './roraima_state.js';
 
 function degWrap(deg) {
   return ((deg % 360) + 360) % 360;
@@ -47,7 +48,9 @@ export function createOpticsHud(canvas) {
     showCanopy3D = false,
     isSynthetic = false,
     t = (k) => k,
-    drill = null
+    drill = null,
+    projectToScreen = null,
+    municipalities = null
   }) {
     const { w, h, dpr } = resize();
     ctx.clearRect(0, 0, w, h);
@@ -56,6 +59,51 @@ export function createOpticsHud(canvas) {
     const scale = dpr;
     const cx = w * 0.5;
     const cy = h * 0.5;
+    const mobile = isMobileDevice();
+    const cleanMapHud = mode === 'orbital' && (Boolean(field.isStateMacro) || mobile);
+
+    // 0. Main-Map Style Projected Municipality Labels in Statewide Macro 3D
+    if (field.isStateMacro && typeof projectToScreen === 'function') {
+      const muns = Array.isArray(municipalities) && municipalities.length ? municipalities : RORAIMA_MUNICIPALITIES;
+      // Put Boa Vista first so capital label wins collision checks
+      const ordered = muns.slice().sort((a, b) => (a.id === 'boa_vista' ? -1 : b.id === 'boa_vista' ? 1 : 0));
+      const placed = [];
+      const effEx = field._vertExag || (field.macroVertBoost || 1.0);
+      ctx.save();
+      ctx.font = `700 ${Math.round(10.5 * scale)}px system-ui, -apple-system, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      for (let i = 0; i < ordered.length; i++) {
+        const m = ordered[i];
+        const [wx, wz] = lonLatToLocalMeters(m.lon, m.lat, field.area.lat, field.area.lon);
+        const wy = field.groundHeight(wx, wz) * effEx + 120;
+        const p = projectToScreen(wx, wy, wz);
+        if (!p || !p.visible) continue;
+        const sx = p.u * w;
+        const sy = p.v * h;
+        if (sx < 26 * scale || sx > w - 48 * scale || sy < 28 * scale || sy > h - 22 * scale) continue;
+        const tw = ctx.measureText(m.name).width + 8 * scale;
+        const th = 14 * scale;
+        const box = [sx - tw * 0.5, sy - th - 3 * scale, sx + tw * 0.5, sy + 2 * scale];
+        if (placed.some((o) => box[0] < o[2] && box[2] > o[0] && box[1] < o[3] && box[3] > o[1])) continue;
+        placed.push(box);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#08100c';
+        ctx.lineWidth = 2.4 * scale;
+        ctx.beginPath();
+        ctx.arc(sx, sy, (m.id === 'boa_vista' ? 3.2 : 2.3) * scale, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(4, 8, 6, 0.9)';
+        ctx.lineWidth = 3 * scale;
+        ctx.strokeText(m.name, sx, sy - 5 * scale);
+        ctx.fillStyle = m.id === 'boa_vista' ? '#ffd98a' : '#f4f8f5';
+        ctx.fillText(m.name, sx, sy - 5 * scale);
+      }
+      ctx.restore();
+    }
 
     // Color scheme adapts cleanly to Optical Sensor Mode & Vision Grade
     const accent = opticalMode === 'nvg_sim'
@@ -94,74 +142,75 @@ export function createOpticsHud(canvas) {
       }
     }
 
-    // 2. Top Scrolling Compass Heading Tape (shifted down & compact to clear viewport tags)
+    // 2. Top Scrolling Compass Heading Tape (hidden in clean Orbital Map mode so the map breathes)
     const hdgDeg = yawToCompassDeg(cam.yaw);
-    const tapeW = Math.min(w * 0.36, 280 * scale);
-    const tapeY = 44 * scale;
-    const pxPerDeg = tapeW / 92;
+    if (!cleanMapHud) {
+      const tapeW = Math.min(w * 0.36, 280 * scale);
+      const tapeY = 44 * scale;
+      const pxPerDeg = tapeW / 92;
 
-    ctx.save();
-    ctx.fillStyle = 'rgba(6, 10, 8, 0.66)';
-    ctx.strokeStyle = 'rgba(255,255,255,0.16)';
-    ctx.lineWidth = 1 * scale;
-    ctx.fillRect(cx - tapeW * 0.5, tapeY - 14 * scale, tapeW, 24 * scale);
-    ctx.strokeRect(cx - tapeW * 0.5, tapeY - 14 * scale, tapeW, 24 * scale);
+      ctx.save();
+      ctx.fillStyle = 'rgba(6, 10, 8, 0.66)';
+      ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+      ctx.lineWidth = 1 * scale;
+      ctx.fillRect(cx - tapeW * 0.5, tapeY - 14 * scale, tapeW, 24 * scale);
+      ctx.strokeRect(cx - tapeW * 0.5, tapeY - 14 * scale, tapeW, 24 * scale);
 
-    ctx.beginPath();
-    ctx.rect(cx - tapeW * 0.5, tapeY - 14 * scale, tapeW, 24 * scale);
-    ctx.clip();
-
-    ctx.font = `700 ${Math.round(9.5 * scale)}px ui-monospace, Consolas, monospace`;
-    ctx.textAlign = 'center';
-    const startDeg = Math.floor((hdgDeg - 50) / 5) * 5;
-    for (let d = startDeg; d <= hdgDeg + 50; d += 5) {
-      const diff = d - hdgDeg;
-      const x = cx + diff * pxPerDeg;
-      const major = ((d % 15) + 15) % 15 === 0;
-      const wd = degWrap(d);
-      ctx.strokeStyle = major ? accent : 'rgba(255,255,255,0.34)';
-      ctx.lineWidth = (major ? 1.5 : 1) * scale;
       ctx.beginPath();
-      ctx.moveTo(x, tapeY + 10 * scale);
-      ctx.lineTo(x, tapeY + (major ? 1 : 5) * scale);
-      ctx.stroke();
+      ctx.rect(cx - tapeW * 0.5, tapeY - 14 * scale, tapeW, 24 * scale);
+      ctx.clip();
 
-      if (major) {
-        ctx.fillStyle = wd % 45 === 0 ? accent : subCol;
-        const lbl = wd % 45 === 0 ? cardinalText(wd, t) : String(wd).padStart(3, '0');
-        ctx.fillText(lbl, x, tapeY - 2 * scale);
+      ctx.font = `700 ${Math.round(9.5 * scale)}px ui-monospace, Consolas, monospace`;
+      ctx.textAlign = 'center';
+      const startDeg = Math.floor((hdgDeg - 50) / 5) * 5;
+      for (let d = startDeg; d <= hdgDeg + 50; d += 5) {
+        const diff = d - hdgDeg;
+        const x = cx + diff * pxPerDeg;
+        const major = ((d % 15) + 15) % 15 === 0;
+        const wd = degWrap(d);
+        ctx.strokeStyle = major ? accent : 'rgba(255,255,255,0.34)';
+        ctx.lineWidth = (major ? 1.5 : 1) * scale;
+        ctx.beginPath();
+        ctx.moveTo(x, tapeY + 10 * scale);
+        ctx.lineTo(x, tapeY + (major ? 1 : 5) * scale);
+        ctx.stroke();
+
+        if (major) {
+          ctx.fillStyle = wd % 45 === 0 ? accent : subCol;
+          const lbl = wd % 45 === 0 ? cardinalText(wd, t) : String(wd).padStart(3, '0');
+          ctx.fillText(lbl, x, tapeY - 2 * scale);
+        }
       }
-    }
 
-    // Objective bearing caret when Playground Navigation Drill is active and bearing assist ON
-    if (drill && drill.active && !drill.hideBearing && drill.bearingDeg != null) {
-      let bDiff = degWrap(drill.bearingDeg - hdgDeg);
-      if (bDiff > 180) bDiff -= 360;
-      const bx = Math.max(cx - tapeW * 0.48, Math.min(cx + tapeW * 0.48, cx + bDiff * pxPerDeg));
-      ctx.fillStyle = '#3ef2c8';
-      ctx.beginPath();
-      ctx.moveTo(bx, tapeY - 13 * scale);
-      ctx.lineTo(bx - 5 * scale, tapeY - 5 * scale);
-      ctx.lineTo(bx + 5 * scale, tapeY - 5 * scale);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.restore();
+      if (drill && drill.active && !drill.hideBearing && drill.bearingDeg != null) {
+        let bDiff = degWrap(drill.bearingDeg - hdgDeg);
+        if (bDiff > 180) bDiff -= 360;
+        const bx = Math.max(cx - tapeW * 0.48, Math.min(cx + tapeW * 0.48, cx + bDiff * pxPerDeg));
+        ctx.fillStyle = '#3ef2c8';
+        ctx.beginPath();
+        ctx.moveTo(bx, tapeY - 13 * scale);
+        ctx.lineTo(bx - 5 * scale, tapeY - 5 * scale);
+        ctx.lineTo(bx + 5 * scale, tapeY - 5 * scale);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
 
-    // Numeric HDG readout box below tape center
-    ctx.save();
-    ctx.fillStyle = 'rgba(8, 12, 10, 0.85)';
-    ctx.strokeStyle = accent;
-    ctx.lineWidth = 1.2 * scale;
-    const hdgText = `${t('hud_hdg')} ${String(Math.round(hdgDeg)).padStart(3, '0')}° ${cardinalText(hdgDeg, t)}`;
-    const boxW = 92 * scale;
-    ctx.fillRect(cx - boxW * 0.5, tapeY + 11 * scale, boxW, 15 * scale);
-    ctx.strokeRect(cx - boxW * 0.5, tapeY + 11 * scale, boxW, 15 * scale);
-    ctx.fillStyle = accent;
-    ctx.font = `800 ${Math.round(9.5 * scale)}px ui-monospace, Consolas, monospace`;
-    ctx.textAlign = 'center';
-    ctx.fillText(hdgText, cx, tapeY + 21.5 * scale);
-    ctx.restore();
+      // Numeric HDG readout box below tape center
+      ctx.save();
+      ctx.fillStyle = 'rgba(8, 12, 10, 0.85)';
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.2 * scale;
+      const hdgText = `${t('hud_hdg')} ${String(Math.round(hdgDeg)).padStart(3, '0')}° ${cardinalText(hdgDeg, t)}`;
+      const boxW = 92 * scale;
+      ctx.fillRect(cx - boxW * 0.5, tapeY + 11 * scale, boxW, 15 * scale);
+      ctx.strokeRect(cx - boxW * 0.5, tapeY + 11 * scale, boxW, 15 * scale);
+      ctx.fillStyle = accent;
+      ctx.font = `800 ${Math.round(9.5 * scale)}px ui-monospace, Consolas, monospace`;
+      ctx.textAlign = 'center';
+      ctx.fillText(hdgText, cx, tapeY + 21.5 * scale);
+      ctx.restore();
+    }
 
     // 3. Center Stadia Reticle & Laser Rangefinder (full reticle in Drone / Ground / Zoomed)
     if (mode !== 'orbital' || zoom > 1 || opticalMode !== 'standard') {
@@ -209,7 +258,8 @@ export function createOpticsHud(canvas) {
       ctx.restore();
     }
 
-    // 4. Bottom-Right / Top-Right Optics & Locomotion Telemetry Pill
+    // 4. Bottom-Right Optics & Locomotion Telemetry Pill (suppressed in clean orbital map mode)
+    if (cleanMapHud) return;
     ctx.save();
     const rightX = w - 12 * scale;
     const ownGround = field.groundHeight(cam.eyeX, cam.eyeZ);

@@ -14,7 +14,7 @@ import { createTacticalMap2D, createProfileCanvas } from './tactical_map.js';
 import { createI18n } from './i18n.js';
 import { createBiomeTreeStreamer } from './biome_trees.js';
 import { createOpticsHud } from './optics_hud.js';
-import { isMobileDevice, attachIbglTouchControls } from './mobile_touch.js';
+import { isMobileDevice, attachIbglTouchControls, createOrbitalMapController, bindFloatingMapControls } from './mobile_touch.js';
 import { RORAIMA_SECTORS, loadRealSector } from './terrain_synth.js';
 import {
   RORAIMA_MUNICIPALITIES,
@@ -183,14 +183,15 @@ async function main() {
     lastAtmo: atmoSys.evaluate(0.016, env.state, field.surfaceCondition(0, 0, env.state), 200)
   };
 
-  // Orbital GIS & Drone Recon cameras
-  const orbitalCam = {
+  // Orbital GIS & Drone Recon cameras (Main-Map damped orbital controller)
+  const orbCtl = createOrbitalMapController({
     tx: 0,
     tz: 0,
-    yaw: 0.42,
-    pitch: -0.62,
-    dist: field.isStateMacro ? field.L * 0.68 : 2450
-  };
+    yaw: 0.08,
+    pitch: -0.82,
+    dist: field.isStateMacro ? field.L * 0.46 : 2450
+  });
+  const orbitalCam = orbCtl.cam;
   const droneCam = {
     x: -180,
     z: 180,
@@ -249,9 +250,10 @@ async function main() {
     const layer = wb.layer;
 
     if (layer === 'passivos') {
-      overlayRGBA = rasterizePassivesOverlay(field);
-      renderer.uploadOverlayRGBA(overlayRGBA, nr);
-      map2d.updateOverlay(overlayRGBA, nr);
+      const ovSize = field.isStateMacro ? 1024 : 512;
+      overlayRGBA = rasterizePassivesOverlay(field, null, ovSize);
+      renderer.uploadOverlayRGBA(overlayRGBA, ovSize);
+      map2d.updateOverlay(overlayRGBA, ovSize);
       return;
     }
 
@@ -401,6 +403,7 @@ async function main() {
     // 7. Real Environmental Passives 3D Scar Outlines & Active Hotspot Beacons
     if (field.passives) {
       const hOff = field.isStateMacro ? 65 : 2.5;
+      const ringAlpha = field.isStateMacro ? 0.50 : 0.85;
       const drawRings3D = (list, r, g, b, step = 1) => {
         if (!Array.isArray(list)) return;
         for (let k = 0; k < list.length; k++) {
@@ -408,7 +411,7 @@ async function main() {
           if (!pts || pts.length < 3) continue;
           for (let i = 0; i < pts.length; i += step) {
             const p0 = pts[i], p1 = pts[(i + step) % pts.length];
-            pushSeg(p0[0], surfaceY(p0[0], p0[1], hOff), p0[1], p1[0], surfaceY(p1[0], p1[1], hOff), p1[1], r, g, b, 0.95);
+            pushSeg(p0[0], surfaceY(p0[0], p0[1], hOff), p0[1], p1[0], surfaceY(p1[0], p1[1], hOff), p1[1], r, g, b, ringAlpha);
           }
         }
       };
@@ -425,7 +428,7 @@ async function main() {
           const hs = field.passives.hotspots[i];
           if (field.isStateMacro) {
             const y = surfaceY(hs.x, hs.z, 20);
-            pushSeg(hs.x, y, hs.z, hs.x, y + 650, hs.z, 1.0, 0.92, 0.28, 1.0);
+            pushSeg(hs.x, y, hs.z, hs.x, y + 220, hs.z, 1.0, 0.62, 0.24, 0.45);
           } else {
             pushBeacon(hs.x, hs.z, 36, 1.0, 0.88, 0.26);
           }
@@ -946,7 +949,14 @@ async function main() {
 
       orbitalCam.tx = 0;
       orbitalCam.tz = 0;
-      orbitalCam.dist = field.isStateMacro ? field.L * 0.68 : 2450;
+      orbCtl.reset({
+        tx: 0,
+        tz: 0,
+        yaw: 0.08,
+        pitch: field.isStateMacro ? -0.82 : -0.68,
+        dist: field.isStateMacro ? field.L * 0.46 : 2450,
+        immediate: true
+      });
       droneCam.x = 0;
       droneCam.z = 0;
 
@@ -1270,22 +1280,23 @@ async function main() {
         droneCam.yaw -= dx * 0.0045 * sens;
         droneCam.pitch = clamp(droneCam.pitch - dy * 0.004 * sens, -1.45, 0.45);
       } else {
-        orbitalCam.yaw -= dx * 0.005 * sens;
-        orbitalCam.pitch = clamp(orbitalCam.pitch - dy * 0.0045 * sens, -1.48, -0.10);
+        orbCtl.look(dx, dy, sens);
       }
     },
+    isMapMode: () => wb.camMode === 'orbital',
     onPan(dx, dy) {
       if (wb.camMode !== 'orbital') return;
-      const sy = Math.sin(orbitalCam.yaw), cy = Math.cos(orbitalCam.yaw);
-      const scale = orbitalCam.dist * 0.0014;
-      orbitalCam.tx = clamp(orbitalCam.tx - (cy * dx - sy * dy) * scale, -field.half, field.half);
-      orbitalCam.tz = clamp(orbitalCam.tz - (-sy * dx - cy * dy) * scale, -field.half, field.half);
+      orbCtl.pan(dx, dy, field, glCanvas.clientHeight || 600);
+    },
+    onRotate(dAngle) {
+      if (wb.camMode === 'orbital') orbCtl.rotate(dAngle);
+    },
+    onTilt(dcy) {
+      if (wb.camMode === 'orbital') orbCtl.tilt(dcy);
     },
     onPinch(ddist, ratio) {
-      const minD = Math.max(55, (field.L || 4000) * 0.018);
-      const maxD = Math.max(5200, (field.L || 4000) * 1.45);
       if (wb.camMode === 'orbital') {
-        orbitalCam.dist = clamp(orbitalCam.dist / clamp(ratio, 0.75, 1.35), minD, maxD);
+        orbCtl.pinch(ratio, field);
       } else if (wb.camMode === 'drone') {
         droneCam.agl = clamp(droneCam.agl - ddist * 0.35, 18, 240);
       } else {
@@ -1305,7 +1316,60 @@ async function main() {
       const hit = renderer.pickTerrainPoint(clientX, clientY, field, wb.vertExag, wb.showCanopy3D);
       if (hit) handleTerrainAction(hit.x, hit.z);
     },
+    onDoubleTap(clientX, clientY) {
+      if (wb.camMode !== 'orbital') return;
+      const hit = renderer.pickTerrainPoint(clientX, clientY, field, wb.vertExag, wb.showCanopy3D);
+      if (hit) orbCtl.flyTo(hit.x, hit.z, field, 0.54);
+      else orbCtl.zoomBy(0.58, field);
+    },
     onZoomToggle() { $('btnZoom').click(); }
+  });
+  const floatingHud = bindFloatingMapControls({
+    btnCompass: $('btnCompass'),
+    compassNeedle: $('compassNeedle'),
+    btnZoomIn: $('btnZoomIn'),
+    btnZoomOut: $('btnZoomOut'),
+    btnTopView: $('btnTopView'),
+    btnHome: $('btnHomeRR'),
+    btnCamadas: $('btnCamadasFab'),
+    camadasPopover: $('camadasPopover'),
+    btnMacroClose: $('btnMacroClose'),
+    macroDropBar: $('macroDropBar'),
+    onZoomIn() {
+      if (wb.camMode === 'orbital') orbCtl.zoomBy(0.68, field);
+      else if (wb.camMode === 'drone') droneCam.agl = clamp(droneCam.agl - 24, 18, 240);
+      else { wb.zoom = wb.zoom === 1 ? 4 : 8; syncDynamicI18n(); }
+    },
+    onZoomOut() {
+      if (wb.camMode === 'orbital') orbCtl.zoomBy(1.45, field);
+      else if (wb.camMode === 'drone') droneCam.agl = clamp(droneCam.agl + 24, 18, 240);
+      else { wb.zoom = wb.zoom === 8 ? 4 : 1; syncDynamicI18n(); }
+    },
+    onSnapNorth() { orbCtl.snapNorth(); },
+    onToggleTopView() {
+      if (wb.camMode !== 'orbital') setCameraMode('orbital');
+      return orbCtl.toggleTopView();
+    },
+    onHome() {
+      if (field.isStateMacro) {
+        orbCtl.reset({ tx: 0, tz: 0, yaw: 0.08, pitch: -0.82, dist: field.L * 0.46, immediate: false });
+      } else {
+        loadIbglSector('state:roraima');
+      }
+    },
+    onSelectLayer(layer) {
+      wb.layer = layer;
+      if ($('selLayer')) $('selLayer').value = layer;
+      rebuildOverlayTexture();
+    },
+    onSelectCamMode(mode) { setCameraMode(mode); },
+    onToggleFlag(flag) {
+      if (flag === 'contours') $('btnContours')?.click();
+      else if (flag === 'grid') $('btnGrid')?.click();
+      else if (flag === 'trees') $('btnTrees')?.click();
+      else if (flag === 'chm3d') $('btnCanopy3d')?.click();
+      else if (flag === 'split2d') setLayout(wb.layout === 'split' ? '3d' : 'split');
+    }
   });
   window.addEventListener('blur', () => {
     for (const k in keys) keys[k] = false;
@@ -1357,9 +1421,7 @@ async function main() {
   glCanvas.addEventListener('wheel', (e) => {
     e.preventDefault();
     if (wb.camMode === 'orbital') {
-      const minD = Math.max(55, (field.L || 4000) * 0.018);
-      const maxD = Math.max(5200, (field.L || 4000) * 1.45);
-      orbitalCam.dist = clamp(orbitalCam.dist * Math.exp(e.deltaY * 0.0012), minD, maxD);
+      orbCtl.handleWheel(e, field, glCanvas.clientHeight || 600);
     }
   }, { passive: false });
 
@@ -1367,7 +1429,7 @@ async function main() {
     const pt = map2d.clientToWorld(e.clientX, e.clientY, field);
     if (!pt) return;
     if (e.button === 2 || e.shiftKey) {
-      orbitalCam.tx = pt.x; orbitalCam.tz = pt.z;
+      orbCtl.flyTo(pt.x, pt.z, field, 1);
     } else {
       handleTerrainAction(pt.x, pt.z);
     }
@@ -1422,12 +1484,17 @@ async function main() {
       droneCam.x = clamp(droneCam.x + (-sy * fwd + cy * right) * spd, -field.half + 20, field.half - 20);
       droneCam.z = clamp(droneCam.z + (-cy * fwd - sy * right) * spd, -field.half + 20, field.half - 20);
       if (upIn !== 0) droneCam.agl = clamp(droneCam.agl + upIn * 36 * dt, 18, 240);
-    } else if (fwd !== 0 || right !== 0) {
-      const spd = orbitalCam.dist * 0.55 * dt * (boost ? 2.0 : 1.0);
-      const sy = Math.sin(orbitalCam.yaw), cy = Math.cos(orbitalCam.yaw);
-      orbitalCam.tx = clamp(orbitalCam.tx + (-sy * fwd + cy * right) * spd, -field.half, field.half);
-      orbitalCam.tz = clamp(orbitalCam.tz + (-cy * fwd - sy * right) * spd, -field.half, field.half);
+    } else {
+      orbCtl.handleKeys(keys, dt, field, boost);
     }
+    orbCtl.step(dt);
+    floatingHud.sync({
+      yaw: orbitalCam.yaw,
+      pitch: orbitalCam.pitch,
+      layer: wb.layer,
+      camMode: wb.camMode,
+      flags: { contours: wb.showContours, grid: wb.showGrid, trees: wb.showTrees, chm3d: wb.showCanopy3D, split2d: wb.layout === 'split' }
+    });
 
     // Scripted mission runner step
     if (runner.isRunning()) {
@@ -1535,7 +1602,9 @@ async function main() {
         showTrees: wb.showTrees,
         showCanopy3D: wb.showCanopy3D,
         isSynthetic: false,
-        t
+        t,
+        projectToScreen: renderer.projectToScreen,
+        municipalities: RORAIMA_MUNICIPALITIES
       });
     }
 

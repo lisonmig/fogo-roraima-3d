@@ -15,7 +15,7 @@ import { createAtmosphereSystem } from './atmosphere.js';
 import { DEFAULT_LANG, TRANSLATIONS, createI18n } from './i18n.js';
 import { createBiomeTreeStreamer } from './biome_trees.js';
 import { generateSyntheticTerrain } from './terrain_synth.js';
-import { createCanvasGestureController, isMobileDevice } from './mobile_touch.js';
+import { createCanvasGestureController, createOrbitalMapController, isMobileDevice } from './mobile_touch.js';
 import {
   RORAIMA_BBOX,
   RORAIMA_MUNICIPALITIES,
@@ -310,6 +310,61 @@ test('10. Mobile Multi-Touch Gesture Controller & Device Detection', () => {
   g.pointerUp({ pointerId: 11, clientX: 240, clientY: 120, pointerType: 'touch' });
   g.pointerUp({ pointerId: 10, clientX: 100, clientY: 100, pointerType: 'touch' });
   assert.equal(g.getActiveCount(), 0);
+
+  // Main-Map style MapMode (1-finger touch pan, 2-finger pinch+rotate+tilt, double-tap)
+  let mPans = [];
+  let mRots = [];
+  let mTilts = [];
+  let mDbl = [];
+  const gMap = createCanvasGestureController({
+    isMapMode: () => true,
+    onPan: (dx, dy) => mPans.push([dx, dy]),
+    onRotate: (da) => mRots.push(da),
+    onTilt: (dy) => mTilts.push(dy),
+    onDoubleTap: (x, y) => mDbl.push([x, y]),
+  });
+  gMap.pointerDown({ pointerId: 20, clientX: 100, clientY: 100, pointerType: 'touch' });
+  gMap.pointerMove({ pointerId: 20, clientX: 130, clientY: 115 });
+  gMap.pointerUp({ pointerId: 20, clientX: 130, clientY: 115, pointerType: 'touch' });
+  assert.deepEqual(mPans[0], [30, 15]);
+
+  gMap.pointerDown({ pointerId: 21, clientX: 100, clientY: 200, pointerType: 'touch' });
+  gMap.pointerDown({ pointerId: 22, clientX: 200, clientY: 200, pointerType: 'touch' });
+  gMap.pointerMove({ pointerId: 21, clientX: 100, clientY: 220 });
+  gMap.pointerMove({ pointerId: 22, clientX: 200, clientY: 220 });
+  assert.ok(mTilts.length >= 1, 'Parallel 2-finger vertical drag should emit tilt in MapMode');
+  gMap.pointerMove({ pointerId: 22, clientX: 200, clientY: 255 });
+  assert.ok(mRots.length >= 1, '2-finger twist should emit rotation in MapMode');
+  gMap.pointerUp({ pointerId: 22, clientX: 200, clientY: 255, pointerType: 'touch' });
+  gMap.pointerUp({ pointerId: 21, clientX: 100, clientY: 220, pointerType: 'touch' });
+
+  // Double-tap within 300ms
+  gMap.pointerDown({ pointerId: 30, clientX: 150, clientY: 150, pointerType: 'touch' });
+  gMap.pointerUp({ pointerId: 30, clientX: 150, clientY: 150, pointerType: 'touch' });
+  gMap.pointerDown({ pointerId: 31, clientX: 152, clientY: 151, pointerType: 'touch' });
+  gMap.pointerUp({ pointerId: 31, clientX: 152, clientY: 151, pointerType: 'touch' });
+  assert.equal(mDbl.length, 1);
+
+  // Damped Orbital Map Controller
+  const mockField = { L: 4000, half: 2000 };
+  const orb = createOrbitalMapController({ tx: 0, tz: 0, yaw: 0.4, pitch: -0.7, dist: 500 });
+  orb.pan(40, -20, mockField, 600);
+  orb.zoomBy(0.8, mockField);
+  orb.step(0.05);
+  assert.ok(orb.cam.tx !== 0 || orb.cam.tz !== 0, 'Orbital controller should damp toward panned target');
+  assert.ok(orb.cam.dist < 500, 'Orbital controller should damp toward zoomed distance');
+  orb.snapNorth();
+  for (let i = 0; i < 40; i++) orb.step(0.05);
+  assert.ok(Math.abs(orb.cam.yaw) < 0.01, 'snapNorth should return yaw smoothly to 0');
+  const isTop = orb.toggleTopView();
+  assert.equal(isTop, true);
+  assert.ok(orb.cam.tPitch < -1.32);
+  // Touchpad 2-finger pan (deltaMode===0 + deltaX!==0) vs mouse wheel zoom (deltaY===120)
+  const prevDist = orb.cam.tDist;
+  orb.handleWheel({ deltaMode: 0, deltaX: 18, deltaY: 12, ctrlKey: false }, mockField, 600);
+  assert.equal(orb.cam.tDist, prevDist, 'Touchpad pan should not zoom');
+  orb.handleWheel({ deltaMode: 0, deltaX: 0, deltaY: -120, ctrlKey: false }, mockField, 600);
+  assert.ok(orb.cam.tDist < prevDist, 'Mouse wheel scroll up should zoom in');
 });
 
 test('11. Roraima Statewide Engine: 15 Municipalities, Vectors, Land Cover & Search', () => {

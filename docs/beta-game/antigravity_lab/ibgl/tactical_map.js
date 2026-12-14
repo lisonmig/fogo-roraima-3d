@@ -40,6 +40,10 @@ export function createTacticalMap2D(canvas) {
 
   function updateOverlay(rgbaUint8, size = 201) {
     if (!overlayCanvas) return;
+    if (overlayCanvas.width !== size || overlayCanvas.height !== size) {
+      overlayCanvas.width = size;
+      overlayCanvas.height = size;
+    }
     const octx = overlayCanvas.getContext('2d');
     const img = octx.createImageData(size, size);
     img.data.set(rgbaUint8);

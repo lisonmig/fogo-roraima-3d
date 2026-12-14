@@ -112,15 +112,50 @@
     font: 700 13px ui-monospace, Consolas, monospace; color: var(--amber);
   }
   #macroDropBar {
-    position: absolute; top: 34px; left: 50%; transform: translateX(-50%); z-index: 15;
-    display: flex; align-items: center; gap: 7px; max-width: calc(100% - 20px);
-    background: rgba(8, 14, 11, 0.92); border: 1px solid var(--cyan); border-radius: 7px;
-    padding: 5px 9px; box-shadow: 0 4px 16px rgba(0,0,0,0.65); font: 600 11px ui-monospace, Consolas, monospace;
+    position: absolute; bottom: max(10px, env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); z-index: 20;
+    display: flex; align-items: center; gap: 6px; max-width: min(520px, calc(100% - 124px)); flex-wrap: wrap;
+    background: rgba(8, 14, 11, 0.94); border: 1px solid rgba(62, 242, 200, 0.65); border-radius: 10px;
+    padding: 6px 10px; box-shadow: 0 6px 22px rgba(0,0,0,0.72); font: 600 11px ui-monospace, Consolas, monospace;
+    backdrop-filter: blur(6px);
   }
   #macroDropBar.hidden { display: none; }
   #btnMacroDescend {
     background: linear-gradient(135deg,#1d7849,#38b36b); border-color:#84f5b4; color:#fff; font-weight:800;
   }
+  .map-fab-col {
+    position: absolute; right: max(10px, env(safe-area-inset-right, 0px)); top: 10px; z-index: 16;
+    display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none;
+  }
+  .map-fab, .map-compass {
+    pointer-events: auto; width: 40px; height: 40px; min-height: 40px; padding: 0;
+    border-radius: 10px; background: rgba(10, 16, 13, 0.84);
+    border: 1px solid rgba(108, 178, 134, 0.42); color: #f2f7f3;
+    font: 800 16px system-ui, sans-serif; display: grid; place-items: center;
+    box-shadow: 0 3px 12px rgba(0,0,0,0.55); backdrop-filter: blur(5px);
+  }
+  .map-compass { border-radius: 50%; width: 42px; height: 42px; min-height: 42px; font: 800 11px ui-monospace, monospace; }
+  .map-compass span { display: block; line-height: 1; text-align: center; transition: transform 0.05s linear; }
+  .map-compass span::before { content: "▲"; display: block; font-size: 9px; color: #ff7a2f; line-height: 1; }
+  .map-fab.active { background: #1a4d32; border-color: var(--green); color: #fff; }
+  #btnCamadasFab {
+    position: absolute; left: max(10px, env(safe-area-inset-left, 0px)); bottom: max(10px, env(safe-area-inset-bottom, 0px)); z-index: 16;
+    padding: 6px 11px; min-height: 36px; border-radius: 10px;
+    background: rgba(10, 16, 13, 0.86); border: 1px solid rgba(108, 178, 134, 0.45);
+    color: #f2f7f3; font: 700 11.5px system-ui, sans-serif;
+    box-shadow: 0 3px 12px rgba(0,0,0,0.55); backdrop-filter: blur(5px);
+  }
+  #btnCamadasFab.active { border-color: var(--cyan); color: var(--cyan); }
+  #camadasPopover {
+    position: absolute; left: max(10px, env(safe-area-inset-left, 0px)); bottom: calc(52px + env(safe-area-inset-bottom, 0px)); z-index: 22;
+    width: min(300px, calc(100vw - 24px)); max-height: min(320px, calc(100% - 68px)); overflow-y: auto;
+    background: rgba(12, 18, 15, 0.96); border: 1px solid rgba(108, 178, 134, 0.5); border-radius: 10px;
+    padding: 9px; box-shadow: 0 8px 28px rgba(0,0,0,0.78); backdrop-filter: blur(8px);
+  }
+  #camadasPopover.hidden { display: none; }
+  .cam-pop-sec { font: 700 9.5px ui-monospace, monospace; color: var(--amber); text-transform: uppercase; margin: 6px 0 4px; }
+  .cam-pop-sec:first-child { margin-top: 0; }
+  .cam-pop-grid { display: flex; flex-wrap: wrap; gap: 4px; }
+  .cam-pop-grid button { font-size: 10.5px; padding: 4px 7px; min-height: 28px; }
   #loader.hidden { display: none; }
 
   .mobile-only { display: none; }
@@ -173,6 +208,7 @@
   @media (max-width: 960px), (pointer: coarse) and (max-height: 560px) {
     html, body { overflow: hidden; height: 100dvh; touch-action: manipulation; }
     .mobile-only { display: inline-flex; align-items: center; justify-content: center; }
+    .desk-only { display: none !important; }
     .sb-shell {
       grid-template-columns: 1fr; grid-template-rows: auto 1fr;
       height: 100dvh; width: 100vw; overflow: hidden;
@@ -189,9 +225,13 @@
     select, button { min-height: 28px; font-size: 11px; }
     #stage { grid-column: 1; grid-row: 2; border-right: none; border-bottom: none; min-height: 0; }
     #camHint { display: none; }
-    #vpTag { max-width: 44%; font-size: 9.5px; }
-    #coordStrip { max-width: 50%; font-size: 9.5px; }
-    #miniMapWrap { width: 112px; height: 112px; top: 34px; left: 8px; }
+    #vpTag { max-width: calc(100% - 62px); font-size: 9.5px; }
+    #coordStrip { display: none; }
+    #miniMapWrap { width: 108px; height: 108px; top: 34px; left: 8px; }
+    #macroDropBar {
+      left: 8px; right: 58px; bottom: max(8px, env(safe-area-inset-bottom, 0px));
+      transform: none; max-width: none; width: auto;
+    }
     #sidePanel {
       position: fixed; top: 0; right: 0; bottom: 0;
       width: min(330px, 88vw); max-height: 100dvh; z-index: 65;
@@ -202,8 +242,10 @@
     #sidePanel.drawer-open { transform: translateX(0); }
     #sidePanel .drawer-hdr { display: flex; }
   }
-  @media (max-height: 440px) and (pointer: coarse) {
-    #miniMapWrap { width: 92px; height: 92px; top: 30px; }
+  @media (max-height: 460px) and (pointer: coarse) {
+    #vpTag { display: none; }
+    .map-fab, .map-compass { width: 36px; height: 36px; min-height: 36px; font-size: 14px; }
+    #miniMapWrap { width: 92px; height: 92px; top: 10px; }
     .ibgl-joy-base { width: 88px; height: 88px; left: 10px; bottom: 10px; }
     .ibgl-joy-knob { width: 36px; height: 36px; }
     .ibgl-touch-acts { right: 10px; bottom: 10px; grid-template-columns: repeat(2, 40px); gap: 6px; }
@@ -214,18 +256,17 @@
 <body>
 <div class="sb-shell">
   <header id="topBar">
-    <span class="brand" data-i18n="brand_sandbox">IBGL-SANDBOX · EXPLORATION</span>
-    <span id="provBadge" class="badge b-meas" data-i18n="badge_meas">MEAS</span>
-    <select id="selLang" aria-label="Language">
+    <span class="brand desk-only" data-i18n="brand_sandbox">IBGL-SANDBOX · EXPLORATION</span>
+    <span id="provBadge" class="badge b-meas desk-only" data-i18n="badge_meas">MEAS</span>
+    <select id="selLang" class="desk-only" aria-label="Language">
       <option value="en">EN · US</option>
       <option value="pt">PT · BR</option>
       <option value="es">ES</option>
       <option value="zh">中文</option>
     </select>
-    <div class="sep"></div>
-
-    <label style="font-size:10.5px;color:var(--muted)"><span data-i18n="sb_src_lbl">Terrain:</span>
-      <select id="selTerrain" aria-label="Terrain Source">
+    <button id="btnMapaRR" type="button" style="border-color:var(--cyan);color:var(--cyan);font-weight:700" title="Abrir Atlas Interativo de Roraima">🗺 Mapa RR</button>
+    <label style="font-size:10.5px;color:var(--muted)"><span class="desk-only" data-i18n="sb_src_lbl">Terrain:</span>
+      <select id="selTerrain" aria-label="Terrain Source" style="max-width:175px">
         <option value="real:1001120" data-i18n="sb_src_1001120">Real · Baliza 1001120 (Jungle + CBERS 2m)</option>
         <option value="real:1013596" data-i18n="sb_src_1013596">Real · Caracaraí 1013596 (Jungle/Vereda)</option>
         <option value="real:996608" data-i18n="sb_src_996608">Real · Bonfim 996608 (Savanna/Lavrado)</option>
@@ -235,21 +276,20 @@
         <option value="syn:mixed_transition" data-i18n="sb_src_syn_mixed">Synthetic · Unknown Mixed Riverine</option>
       </select>
     </label>
-    <button id="btnNewSeed" type="button" data-i18n="sb_new_seed">🎲 New Seed</button>
-    <button id="btnMapaRR" type="button" style="border-color:var(--cyan);color:var(--cyan);font-weight:700" title="Abrir Atlas Interativo de Roraima">🗺 Mapa RR</button>
-    <div class="sep"></div>
+    <button id="btnNewSeed" type="button" class="desk-only" data-i18n="sb_new_seed">🎲 New Seed</button>
+    <div class="sep desk-only"></div>
 
-    <select id="selCamMode" aria-label="Camera Mode">
+    <select id="selCamMode" class="desk-only" aria-label="Camera Mode">
       <option value="orbital" data-i18n="cam_orbital">🛰 Orbital</option>
       <option value="drone" selected data-i18n="cam_drone">🚁 Drone 60m</option>
       <option value="ground" data-i18n="cam_ground">🥾 Ground 1.7m</option>
     </select>
-    <select id="selOptical" aria-label="Optical Sensor Mode">
+    <select id="selOptical" class="desk-only" aria-label="Optical Sensor Mode">
       <option value="standard" data-i18n="opt_standard">Standard</option>
       <option value="nvg_sim" data-i18n="opt_nvg">Sim NVG</option>
       <option value="thermal_sim" data-i18n="opt_thermal">Sim Thermal</option>
     </select>
-    <select id="selLayer" aria-label="Tactical Overlay Layer">
+    <select id="selLayer" class="desk-only" aria-label="Tactical Overlay Layer">
       <option value="none" data-i18n="lbl_ov_none">None (Sat Only)</option>
       <option value="passivos" data-i18n="layer_passivos">🔥 Passivos Ambientais &amp; Cicatrizes</option>
       <option value="mobility" data-i18n="layer_mobility">Mobility / Trafficability</option>
@@ -258,28 +298,61 @@
       <option value="canopy" data-i18n="layer_canopy">Canopy Concealment (CHM 10m)</option>
       <option value="hydrology" data-i18n="layer_hydrology">Hydrology / Mud / Flood</option>
     </select>
-    <button id="btnZoom" type="button">1×</button>
-    <button id="btnGrade" type="button" data-i18n="grade_photoreal">Vision 1: Photoreal</button>
-    <button id="btnCanopy3d" type="button" class="active" data-i18n="btn_chm3d">3D CHM</button>
-    <button id="btnTrees" type="button" class="active" data-i18n="btn_trees">Trees</button>
-    <button id="btnMapToggle" type="button" class="active" data-i18n="sb_btn_map">🗺 2D Map</button>
+    <button id="btnZoom" type="button" class="desk-only">1×</button>
+    <button id="btnGrade" type="button" class="desk-only" data-i18n="grade_photoreal">Vision 1: Photoreal</button>
+    <button id="btnCanopy3d" type="button" class="active desk-only" data-i18n="btn_chm3d">3D CHM</button>
+    <button id="btnTrees" type="button" class="active desk-only" data-i18n="btn_trees">Trees</button>
+    <button id="btnMapToggle" type="button" class="active desk-only" data-i18n="sb_btn_map">🗺 2D Map</button>
 
     <div style="margin-left:auto;display:flex;gap:5px;align-items:center;flex-wrap:nowrap">
-      <span id="perfTag" style="font:700 10.5px ui-monospace,monospace;color:var(--green)">-- FPS</span>
+      <span id="perfTag" class="desk-only" style="font:700 10.5px ui-monospace,monospace;color:var(--green)">-- FPS</span>
       <button id="btnMobileTouch" type="button" class="mobile-only" title="Controles Touch">🕹 Touch</button>
-      <button id="btnMobilePanel" type="button" class="mobile-only" style="border-color:var(--amber);color:var(--amber)" title="Painel de Exploração">⚙ Painel</button>
-      <a href="index.html" data-i18n="lnk_back_ops" style="color:var(--cyan);text-decoration:none;font-weight:700;font-size:11px">← IBGL-OPS</a>
-      <button id="btnLancarMissaoFPS" type="button" style="background:linear-gradient(135deg,#2a8a52,#48b86e);border-color:#7ef0b0;color:#fff;font-weight:800;padding:4px 10px">🎮 INICIAR MISSÃO NO CAMPO (FPS)</button>
-      <a href="../mundo_v2/jogo.html" style="color:var(--amber);text-decoration:none;font-weight:700;font-size:11px;border:1px solid rgba(240,184,87,0.45);padding:3px 7px;border-radius:5px">← Menu do Jogo</a>
+      <button id="btnMobilePanel" type="button" class="mobile-only" style="border-color:var(--amber);color:var(--amber)" title="Painel de Exploração">⚙</button>
+      <a href="index.html" class="desk-only" data-i18n="lnk_back_ops" style="color:var(--cyan);text-decoration:none;font-weight:700;font-size:11px">← IBGL-OPS</a>
+      <button id="btnLancarMissaoFPS" type="button" style="background:linear-gradient(135deg,#2a8a52,#48b86e);border-color:#7ef0b0;color:#fff;font-weight:800;padding:4px 9px">🎮 FPS</button>
+      <a href="../mundo_v2/jogo.html" class="desk-only" style="color:var(--amber);text-decoration:none;font-weight:700;font-size:11px;border:1px solid rgba(240,184,87,0.45);padding:3px 7px;border-radius:5px">← Menu do Jogo</a>
     </div>
   </header>
 
   <main id="stage">
     <div id="vpTag">IBGL-SANDBOX · 1001120</div>
-    <div id="macroDropBar" class="hidden" style="flex-wrap:wrap">
-      <span id="macroDropTxt" style="color:#ffd98a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
+    <div id="macroDropBar" class="hidden">
+      <span id="macroDropTxt" style="flex:1;color:#ffd98a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
       <button id="btnMacroDescend" type="button">🔎 Zoom 4×4 km</button>
-      <button id="btnMacroFps" type="button" style="background:linear-gradient(135deg,#b83b1e,#e86b2a);border-color:#ffba82;color:#fff;font-weight:800">🎮 Investigar Aqui (FPS)</button>
+      <button id="btnMacroFps" type="button" style="background:linear-gradient(135deg,#b83b1e,#e86b2a);border-color:#ffba82;color:#fff;font-weight:800">🎮 FPS</button>
+      <button id="btnMacroClose" type="button" title="Fechar">✕</button>
+    </div>
+    <div class="map-fab-col" aria-label="Controles do Mapa">
+      <button id="btnCompass" type="button" class="map-compass" title="Virar para o Norte"><span id="compassNeedle">N</span></button>
+      <button id="btnZoomIn" type="button" class="map-fab" title="Aproximar Zoom">+</button>
+      <button id="btnZoomOut" type="button" class="map-fab" title="Afastar Zoom">−</button>
+      <button id="btnTopView" type="button" class="map-fab" title="Vista de Cima / 3D">◫</button>
+      <button id="btnHomeRR" type="button" class="map-fab" title="Estado Todo (Roraima)">🗺</button>
+    </div>
+    <button id="btnCamadasFab" type="button" title="Camadas e Modo de Câmera">🎛 Camadas</button>
+    <div id="camadasPopover" class="hidden">
+      <div class="cam-pop-sec">Camada do Mapa</div>
+      <div class="cam-pop-grid">
+        <button type="button" data-flayer="passivos">🔥 Passivos</button>
+        <button type="button" data-flayer="none">🛰 Satélite</button>
+        <button type="button" data-flayer="mobility">🚙 Mobilidade</button>
+        <button type="button" data-flayer="geology">⛏ Geologia</button>
+        <button type="button" data-flayer="slope">📐 Decliv.</button>
+        <button type="button" data-flayer="canopy">🌳 Dossel</button>
+        <button type="button" data-flayer="hydrology">💧 Hidrol.</button>
+      </div>
+      <div class="cam-pop-sec">Modo de Visão</div>
+      <div class="cam-pop-grid">
+        <button type="button" data-fcam="orbital">🛰 Mapa 3D</button>
+        <button type="button" data-fcam="drone">🚁 Drone</button>
+        <button type="button" data-fcam="ground">🥾 Chão</button>
+      </div>
+      <div class="cam-pop-sec">Elementos</div>
+      <div class="cam-pop-grid">
+        <button type="button" data-fflag="trees">Árvores</button>
+        <button type="button" data-fflag="chm3d">3D CHM</button>
+        <button type="button" data-fflag="map2d">Mini-Mapa</button>
+      </div>
     </div>
     <canvas id="glCanvas"></canvas>
     <canvas id="hudCanvas"></canvas>

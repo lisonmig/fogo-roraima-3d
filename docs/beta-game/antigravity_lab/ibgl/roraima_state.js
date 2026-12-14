@@ -646,8 +646,8 @@ export async function loadRoraimaMacroField() {
     dossel[i] = 0;
   }
 
-  // Build square-projected satellite canvas matching `(wx, wz)` 1:1
-  const corSize = 512;
+  // Build high-resolution square-projected satellite canvas (1024x1024) matching `(wx, wz)` 1:1
+  const corSize = 1024;
   const corCanvas = document.createElement('canvas');
   corCanvas.width = corSize;
   corCanvas.height = corSize;
@@ -1078,8 +1078,9 @@ export function extractPassivesForSector(passivesData, lat0, lon0, ladoM = 4000)
 /**
  * Rasterizes environmental passives onto the `nr x nr` RGBA overlay texture shared by 3D shader and 2D map.
  */
-export function rasterizePassivesOverlay(field, filters = null) {
-  const nr = field.nr;
+export function rasterizePassivesOverlay(field, filters = null, size = null) {
+  const targetSize = size != null ? (size | 0) : (field?.isStateMacro ? 1024 : 512);
+  const nr = Math.max(field.nr || 201, targetSize);
   const out = new Uint8Array(nr * nr * 4);
   const pass = field && field.passives;
   if (!pass || typeof document === 'undefined') return out;
@@ -1099,9 +1100,10 @@ export function rasterizePassivesOverlay(field, filters = null) {
   const ctx = cv.getContext('2d', { willReadFrequently: true });
   const half = field.half;
   const L = field.L;
+  const resScale = nr >= 1024 ? 1.0 : 0.72;
   const toPx = (v) => ((v + half) / L) * nr;
 
-  const drawRings = (list, fillStyle, strokeStyle, lineW = 1.2) => {
+  const drawRings = (list, fillStyle, strokeStyle, lineW = 1.0) => {
     if (!Array.isArray(list) || !list.length) return;
     ctx.beginPath();
     for (let i = 0; i < list.length; i++) {
@@ -1114,26 +1116,26 @@ export function rasterizePassivesOverlay(field, filters = null) {
       ctx.closePath();
     }
     if (fillStyle) { ctx.fillStyle = fillStyle; ctx.fill(); }
-    if (strokeStyle) { ctx.strokeStyle = strokeStyle; ctx.lineWidth = lineW; ctx.stroke(); }
+    if (strokeStyle) { ctx.strokeStyle = strokeStyle; ctx.lineWidth = lineW * resScale; ctx.stroke(); }
   };
 
-  if (f.ti) drawRings(pass.tiRings, 'rgba(62, 232, 210, 0.16)', 'rgba(92, 245, 224, 0.85)', 1.2);
-  if (f.prodes) drawRings(pass.prodesRings, 'rgba(214, 152, 62, 0.42)', 'rgba(240, 184, 87, 0.78)', 1.0);
-  if (f.deter) drawRings(pass.deterRings, 'rgba(224, 72, 214, 0.56)', 'rgba(255, 130, 246, 0.92)', 1.2);
-  if (f.queim) drawRings(pass.queimRings, 'rgba(242, 114, 48, 0.58)', 'rgba(255, 158, 72, 0.92)', 1.2);
-  if (f.inpe) drawRings(pass.inpeRings, 'rgba(255, 62, 42, 0.65)', 'rgba(255, 198, 92, 0.96)', 1.5);
+  if (f.ti) drawRings(pass.tiRings, 'rgba(62, 232, 210, 0.08)', 'rgba(92, 245, 224, 0.50)', 1.2);
+  if (f.prodes) drawRings(pass.prodesRings, 'rgba(214, 152, 62, 0.24)', 'rgba(240, 184, 87, 0.44)', 0.8);
+  if (f.deter) drawRings(pass.deterRings, 'rgba(212, 76, 206, 0.30)', 'rgba(240, 130, 236, 0.56)', 0.9);
+  if (f.queim) drawRings(pass.queimRings, 'rgba(232, 108, 44, 0.30)', 'rgba(245, 146, 68, 0.54)', 0.9);
+  if (f.inpe) drawRings(pass.inpeRings, 'rgba(236, 66, 44, 0.36)', 'rgba(255, 166, 84, 0.62)', 1.05);
 
   if (f.calor && Array.isArray(pass.hotspots)) {
-    const rad = field.isStateMacro ? 2.1 : 3.2;
+    const rad = field.isStateMacro ? (nr >= 1024 ? 1.55 : 1.05) : (nr >= 512 ? 2.6 : 1.8);
+    ctx.fillStyle = 'rgba(255, 168, 56, 0.68)';
+    ctx.strokeStyle = 'rgba(196, 44, 24, 0.48)';
+    ctx.lineWidth = field.isStateMacro ? 0.55 : 0.8;
     for (let i = 0; i < pass.hotspots.length; i++) {
       const h = pass.hotspots[i];
       const px = toPx(h.x), py = toPx(h.z);
-      ctx.fillStyle = 'rgba(255, 236, 74, 0.95)';
       ctx.beginPath();
       ctx.arc(px, py, rad, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 58, 32, 0.95)';
-      ctx.lineWidth = 1.0;
       ctx.stroke();
     }
   }

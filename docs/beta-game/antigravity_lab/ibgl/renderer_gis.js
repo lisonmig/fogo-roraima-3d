@@ -1539,7 +1539,8 @@ export function createGisRenderer(canvas) {
 
   function uploadOverlayRGBA(rgbaUint8, size = 201) {
     gl.bindTexture(gl.TEXTURE_2D, overlayTex);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, size, size, gl.RGBA, gl.UNSIGNED_BYTE, rgbaUint8);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, rgbaUint8);
   }
 
   function uploadTacticalLines(posFloat32, colFloat32) {
@@ -1555,9 +1556,10 @@ export function createGisRenderer(canvas) {
   let lastCamAxes = { forward: [0, 0, -1], right: [1, 0, 0], up: [0, 1, 0], eye: [0, 500, 500], fov: 56 * Math.PI / 180, aspect: 1.5 };
   let stats = { draws: 0, tris: 0, width: 1, height: 1 };
 
-  function resize() {
+  function resize(isMacro = false) {
     const rect = canvas.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, isMobileDevice() ? 1.0 : 1.75);
+    const mobileCap = isMacro ? 1.5 : 1.15;
+    const dpr = Math.min(window.devicePixelRatio || 1, isMobileDevice() ? mobileCap : 1.75);
     const w = Math.max(2, Math.round(rect.width * dpr));
     const h = Math.max(2, Math.round(rect.height * dpr));
     if (canvas.width !== w || canvas.height !== h) {
@@ -1566,6 +1568,20 @@ export function createGisRenderer(canvas) {
     }
     stats.width = w;
     stats.height = h;
+  }
+
+  function projectToScreen(wx, wy, wz) {
+    const cx = vp[0] * wx + vp[4] * wy + vp[8] * wz + vp[12];
+    const cy = vp[1] * wx + vp[5] * wy + vp[9] * wz + vp[13];
+    const cw = vp[3] * wx + vp[7] * wy + vp[11] * wz + vp[15];
+    if (cw <= 0.001) return { u: -1, v: -1, visible: false };
+    const ndcX = cx / cw;
+    const ndcY = cy / cw;
+    return {
+      u: ndcX * 0.5 + 0.5,
+      v: 0.5 - ndcY * 0.5,
+      visible: ndcX >= -1.04 && ndcX <= 1.04 && ndcY >= -1.04 && ndcY <= 1.04
+    };
   }
 
   function pickTerrainPoint(clientX, clientY, field, vertExag = 1.0, includeCanopy = false) {
@@ -1674,25 +1690,28 @@ export function createGisRenderer(canvas) {
     const u = prog.u;
     const isMacro = worldL > 20000;
     const fogHalf = isMacro
-      ? Math.max(worldL * 4.0, 2500000)
+      ? 1e9
       : camMode === 'ground'
         ? Math.max(180, atmo.fogHalfDist)
         : camMode === 'drone'
           ? Math.max(1150, atmo.fogHalfDist * 2.4)
           : Math.max(7200, atmo.fogHalfDist * 8.5);
+    const directStr = isMacro ? Math.max(atmo.directStrength, 0.92) : atmo.directStrength;
+    const ambientStr = isMacro ? Math.max(atmo.ambientStrength, 0.58) : atmo.ambientStrength;
+    const expVal = isMacro ? Math.max(atmo.exposure, 1.06) : atmo.exposure;
     if (u.uNoiseTex) gl.uniform1i(u.uNoiseTex, 1);
     if (u.uVP) gl.uniformMatrix4fv(u.uVP, false, vp);
     if (u.uCamPos) gl.uniform3f(u.uCamPos, eye[0], eye[1], eye[2]);
     if (u.uCamFwd) gl.uniform3f(u.uCamFwd, camAxes.forward[0], camAxes.forward[1], camAxes.forward[2]);
     if (u.uLightDir) gl.uniform3f(u.uLightDir, atmo.lightDir[0], atmo.lightDir[1], atmo.lightDir[2]);
     if (u.uLightCol) gl.uniform3f(u.uLightCol, atmo.lightColor[0], atmo.lightColor[1], atmo.lightColor[2]);
-    if (u.uDirectStr) gl.uniform1f(u.uDirectStr, atmo.directStrength);
-    if (u.uAmbientStr) gl.uniform1f(u.uAmbientStr, atmo.ambientStrength);
+    if (u.uDirectStr) gl.uniform1f(u.uDirectStr, directStr);
+    if (u.uAmbientStr) gl.uniform1f(u.uAmbientStr, ambientStr);
     if (u.uZenith) gl.uniform3f(u.uZenith, atmo.zenith[0], atmo.zenith[1], atmo.zenith[2]);
     if (u.uHorizon) gl.uniform3f(u.uHorizon, atmo.horizon[0], atmo.horizon[1], atmo.horizon[2]);
     if (u.uFogCol) gl.uniform3f(u.uFogCol, atmo.fogColor[0], atmo.fogColor[1], atmo.fogColor[2]);
     if (u.uFogHalf) gl.uniform1f(u.uFogHalf, fogHalf);
-    if (u.uExposure) gl.uniform1f(u.uExposure, atmo.exposure);
+    if (u.uExposure) gl.uniform1f(u.uExposure, expVal);
     if (u.uHeadlamp) gl.uniform1f(u.uHeadlamp, envState.headlampOn ? 1.0 : 0.0);
     if (u.uOpticalMode) gl.uniform1f(u.uOpticalMode, opticalModeId);
     if (u.uVisualGrade) gl.uniform1f(u.uVisualGrade, visualGradeId);
@@ -1708,7 +1727,9 @@ export function createGisRenderer(canvas) {
   }
 
   function render({ field, cam, envState, atmo, opts }) {
-    resize();
+    const worldL = field.L || 4000;
+    const isMacro = worldL > 20000 || Boolean(field.isStateMacro);
+    resize(isMacro);
     const w = canvas.width, h = canvas.height;
     gl.viewport(0, 0, w, h);
     gl.enable(gl.DEPTH_TEST);
@@ -1716,9 +1737,6 @@ export function createGisRenderer(canvas) {
     gl.depthMask(true);
     gl.disable(gl.BLEND);
     gl.disable(gl.CULL_FACE);
-
-    const worldL = field.L || 4000;
-    const isMacro = worldL > 20000 || Boolean(field.isStateMacro);
     const effVertExag = (opts.vertExag || 1.0) * (field.macroVertBoost || 1.0);
     const fov = ((opts.fovDeg || 56) * Math.PI) / 180;
     const aspect = w / Math.max(1, h);
@@ -1751,7 +1769,11 @@ export function createGisRenderer(canvas) {
 
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, procTex.noiseTex);
 
-    gl.clearColor(atmo.fogColor[0], atmo.fogColor[1], atmo.fogColor[2], 1);
+    if (isMacro) {
+      gl.clearColor(0.047, 0.075, 0.063, 1.0);
+    } else {
+      gl.clearColor(atmo.fogColor[0], atmo.fogColor[1], atmo.fogColor[2], 1);
+    }
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
     let draws = 0, tris = 0;
@@ -1875,28 +1897,30 @@ export function createGisRenderer(canvas) {
       }
     }
 
-    // 2. Sky Dome
-    gl.depthMask(false);
-    gl.useProgram(pSky.p);
-    gl.uniform1i(pSky.u.uNoiseTex, 1);
-    gl.uniform3f(pSky.u.uCamFwd, camAxes.forward[0], camAxes.forward[1], camAxes.forward[2]);
-    gl.uniform3f(pSky.u.uCamRight, camAxes.right[0], camAxes.right[1], camAxes.right[2]);
-    gl.uniform3f(pSky.u.uCamUp, camAxes.up[0], camAxes.up[1], camAxes.up[2]);
-    gl.uniform1f(pSky.u.uTanY, Math.tan(fov * 0.5));
-    gl.uniform1f(pSky.u.uAspect, aspect);
-    gl.uniform3f(pSky.u.uLightDir, atmo.lightDir[0], atmo.lightDir[1], atmo.lightDir[2]);
-    gl.uniform3f(pSky.u.uLightCol, atmo.lightColor[0], atmo.lightColor[1], atmo.lightColor[2]);
-    gl.uniform3f(pSky.u.uZenith, atmo.zenith[0], atmo.zenith[1], atmo.zenith[2]);
-    gl.uniform3f(pSky.u.uHorizon, atmo.horizon[0], atmo.horizon[1], atmo.horizon[2]);
-    gl.uniform1f(pSky.u.uStarVis, atmo.starVisibility);
-    gl.uniform1f(pSky.u.uCloudCover, envState.cloudCover);
-    gl.uniform1f(pSky.u.uTime, envState.simTimeS);
-    gl.uniform1f(pSky.u.uExposure, atmo.exposure);
-    gl.uniform1f(pSky.u.uIsNight, atmo.isNight ? 1.0 : 0.0);
-    gl.uniform1f(pSky.u.uOpticalMode, optId);
-    gl.bindVertexArray(skyVao);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    draws++; tris += 1;
+    // 2. Sky Dome (skipped in Macro 3D view so Roraima stands sharply against dark studio slate)
+    if (!isMacro) {
+      gl.depthMask(false);
+      gl.useProgram(pSky.p);
+      gl.uniform1i(pSky.u.uNoiseTex, 1);
+      gl.uniform3f(pSky.u.uCamFwd, camAxes.forward[0], camAxes.forward[1], camAxes.forward[2]);
+      gl.uniform3f(pSky.u.uCamRight, camAxes.right[0], camAxes.right[1], camAxes.right[2]);
+      gl.uniform3f(pSky.u.uCamUp, camAxes.up[0], camAxes.up[1], camAxes.up[2]);
+      gl.uniform1f(pSky.u.uTanY, Math.tan(fov * 0.5));
+      gl.uniform1f(pSky.u.uAspect, aspect);
+      gl.uniform3f(pSky.u.uLightDir, atmo.lightDir[0], atmo.lightDir[1], atmo.lightDir[2]);
+      gl.uniform3f(pSky.u.uLightCol, atmo.lightColor[0], atmo.lightColor[1], atmo.lightColor[2]);
+      gl.uniform3f(pSky.u.uZenith, atmo.zenith[0], atmo.zenith[1], atmo.zenith[2]);
+      gl.uniform3f(pSky.u.uHorizon, atmo.horizon[0], atmo.horizon[1], atmo.horizon[2]);
+      gl.uniform1f(pSky.u.uStarVis, atmo.starVisibility);
+      gl.uniform1f(pSky.u.uCloudCover, envState.cloudCover);
+      gl.uniform1f(pSky.u.uTime, envState.simTimeS);
+      gl.uniform1f(pSky.u.uExposure, atmo.exposure);
+      gl.uniform1f(pSky.u.uIsNight, atmo.isNight ? 1.0 : 0.0);
+      gl.uniform1f(pSky.u.uOpticalMode, optId);
+      gl.bindVertexArray(skyVao);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      draws++; tris += 1;
+    }
 
     // 3. Transparent Flooded Igarapé Channels
     gl.enable(gl.BLEND);
@@ -2003,6 +2027,7 @@ export function createGisRenderer(canvas) {
     uploadTreeData,
     pickTerrainPoint,
     raycastCenter,
+    projectToScreen,
     render,
     getStats: () => stats
   };
