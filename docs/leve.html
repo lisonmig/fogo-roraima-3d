@@ -31,9 +31,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 .th-sat{background:#555 url(camadas/sat.webp) center/cover}
 .th-osm{background:#ddd url(camadas/2d-mapa.webp) center/cover}
 .th-topo{background:#ccc url(camadas/2d-relevo.webp) center/cover}
+.th-sombra{background:#555 url(camadas/sombra.webp?v=3) center/cover}
 #lyPanel{position:fixed;z-index:1001;left:10px;bottom:calc(114px + env(safe-area-inset-bottom));width:min(320px,calc(100vw - 20px));max-height:calc(100vh - 210px);overflow:auto;background:var(--bg);border-radius:12px;padding:12px;box-shadow:0 2px 12px #0006}
 #lyPanel h2,#sheet h2{font-size:13px;margin:0 0 7px;color:var(--mut)}
-.bases{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.bases{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
 .bases button{border:0;background:none;padding:0;font-size:12px;text-align:center}
 .bases i{display:block;height:54px;border-radius:8px;border:2px solid var(--line);margin-bottom:3px}.bases [aria-pressed=true] i{border-color:#1a73e8}.bases [aria-pressed=true]{font-weight:700;color:#1a73e8}
 .chk{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}.chk label{display:flex;align-items:center;gap:7px;min-height:38px;font-size:14px}.chk input{width:18px;height:18px;accent-color:#c2410c;flex:none}
@@ -76,7 +77,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <button id="lyBtn" class="th-sat" aria-expanded="false" aria-controls="lyPanel">Camadas</button>
 <section id="lyPanel" hidden aria-label="Camadas do mapa">
 <h2>Fundo do mapa</h2>
-<div class="bases"><button data-b="osm" aria-pressed="true"><i class="th-osm"></i>Mapa</button><button data-b="sat" aria-pressed="false"><i class="th-sat"></i>Satélite</button><button data-b="topo" aria-pressed="false"><i class="th-topo"></i>Relevo</button></div>
+<div class="bases"><button data-b="osm" aria-pressed="true"><i class="th-osm"></i>Mapa</button><button data-b="sat" aria-pressed="false"><i class="th-sat"></i>Satélite</button><button data-b="sombra" aria-pressed="false"><i class="th-sombra"></i>Relevo</button><button data-b="topo" aria-pressed="false"><i class="th-topo"></i>Topográfico</button></div>
 <h2>Mostrar</h2>
 <div class="chk" id="chk"></div>
 <details id="leg"><summary>Legenda</summary><div class="lg"><i class="o" style="background:#dc2626"></i>Foco nas últimas 6 horas<i class="o" style="background:#ea580c"></i>Foco de 6 a 24 horas<i class="o" style="background:#92400e"></i>Foco de 24 a 48 horas<i style="border-color:#dc2626"></i>Contorno: queimando<i style="border-color:#f59e0b;border-style:dashed"></i>Contorno: em observação<i style="background:#44291a;opacity:.6"></i>Cicatriz de queimada (24 h ou mais)<i style="border-color:#16a34a"></i>Área com autorização (FEMARH)<i class="o" style="border-color:#ca8a04"></i>Queima autorizada (ponto aproximado)<i class="o" style="background:#1d6fb8"></i>Estação de nível do rio (ANA)<span style="text-align:center;color:#1c1917;font-weight:700">›</span>Vento: aponta para onde sopra; linha maior, vento mais forte</div></details><details id="more"><summary>Mais opções</summary><label class="ylab" for="ano">Anos anteriores (focos do INPE)</label><select id="ano"><option value="">Agora</option></select><div class="chk" id="chk2"></div><div id="carSit" hidden></div><p class="note" id="moreMsg" role="status">Cada opção só baixa os dados quando for ligada.</p></details>
@@ -108,7 +109,8 @@ map.zoomControl.setPosition('topright');
 var OA='© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 var bases={osm:L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,bounds:TB,updateWhenZooming:false,keepBuffer:4,attribution:OA}),
 sat:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:17,bounds:TB,updateWhenZooming:false,keepBuffer:4,attribution:'Imagem © Esri'}),
-topo:L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,bounds:TB,updateWhenZooming:false,keepBuffer:4,attribution:OA+', © OpenTopoMap'})};
+topo:L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,bounds:TB,updateWhenZooming:false,keepBuffer:4,attribution:OA+', © OpenTopoMap'}),
+sombra:L.featureGroup([L.tileLayer('relevo/{z}/{x}/{y}.webp?v=3',{minNativeZoom:5,maxNativeZoom:12,maxZoom:13,bounds:BX,updateWhenZooming:false,keepBuffer:4,attribution:'Relevo © <a href="https://spacedata.copernicus.eu/collections/copernicus-digital-elevation-model">Copernicus DEM</a> · Cor: <a href="https://s2maps.eu">Sentinel-2 cloudless 2025 by EOX</a> (CC BY-NC-SA 4.0)'}),L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{minZoom:14,maxZoom:17,bounds:TB,updateWhenZooming:false,keepBuffer:4,attribution:'Imagem © Esri'})])};
 var cur=store('frr-base');if(!bases[cur])cur='osm';bases[cur].addTo(map);
 function markBase(){$('lyBtn').className='th-'+cur;document.querySelectorAll('[data-b]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.b===cur)})}
 document.querySelectorAll('[data-b]').forEach(function(b){b.onclick=function(){map.removeLayer(bases[cur]);cur=b.dataset.b;bases[cur].addTo(map);bases[cur].bringToBack();store('frr-base',cur);markBase();if(vLine)vLine.setStyle({color:ventoCor()})}});markBase();
@@ -235,7 +237,7 @@ var vis=new Set([ini.join()]),pil=[ini],ids=[];while(pil.length&&vis.size<6000){
 var la=ini[1]*CST,ha=ids.length*(CST*111.32*Math.cos(la*Math.PI/180))*(CST*110.57)*100,txt=function(d){return'<b>Cicatriz de queimada</b><br>Cerca de '+n(Math.round(ha))+' ha (estimativa)<br>'+d+'<br><span class="note">Área estimada pelos focos do satélite VIIRS (INPE), até 60 dias. Só uma vistoria confirma.</span>'+relBtns('<b>Cicatriz')+B3D},p=L.popup({minWidth:220}).setLatLng([la,ini[0]*CST]).setContent(txt('Carregando datas…')).openOn(map);POP=p;
 cicDatas().then(function(J){if(!p.isOpen())return;if(!J){p.setContent(txt('Datas indisponíveis agora.'));return}var mn=1e9,mx=-1;ids.forEach(function(q){mn=Math.min(mn,J.a[q]);mx=Math.max(mx,J.b[q])});var dd=function(v){return new Date(Date.parse(J.d0)+v*864e5).toISOString().slice(0,10)};p.setContent(txt(mn===mx?'Fogo visto em '+br(dd(mn)):'Fogo visto de '+br(dd(mn))+' a '+br(dd(mx))))})}
 var vLine=null,vD=null;
-function ventoCor(){return cur==='sat'?'#ffffff':'#1c1917'}
+function ventoCor(){return cur==='sat'||cur==='sombra'?'#ffffff':'#1c1917'}
 var vG=null,VS=.2,VW=-65.1,VN=5.6,VC=33,VR=38;
 function ventoGrade(){vG=new Float32Array(VC*VR*2);for(var j=0;j<VR;j++)for(var i=0;i<VC;i++){var lo=VW+i*VS,la=VN-j*VS,a=0,b=0,p=0;for(var k=0;k<vD.length;k++){var w=vD[k],d=(lo-w[0])*(lo-w[0])+(la-w[1])*(la-w[1])+1e-4,q=1/(d*d),t=(w[3]+180)*Math.PI/180,s=w[2]/10;a+=q*s*Math.sin(t);b+=q*s*Math.cos(t);p+=q}vG[(j*VC+i)*2]=a/p;vG[(j*VC+i)*2+1]=b/p}}
 function ventoUV(lo,la,o){var x=Math.max(0,Math.min(VC-1.001,(lo-VW)/VS)),y=Math.max(0,Math.min(VR-1.001,(VN-la)/VS)),i=x|0,j=y|0,f=x-i,g=y-j,A=(j*VC+i)*2,B=A+2,C=A+VC*2,D=C+2;o[0]=(vG[A]*(1-f)+vG[B]*f)*(1-g)+(vG[C]*(1-f)+vG[D]*f)*g;o[1]=(vG[A+1]*(1-f)+vG[B+1]*f)*(1-g)+(vG[C+1]*(1-f)+vG[D+1]*f)*g}

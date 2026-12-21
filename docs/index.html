@@ -990,7 +990,7 @@ body.measuring #labels > * { pointer-events: none; }
         <section class="sec">
           <h2>Camadas</h2>
           <label class="fl" for="base">Fundo do mapa
-            <select id="base"><option value="sat">Imagem de satélite (2025, sem nuvens)</option><option value="relevo">Mapa com relevo</option><option value="temp">Temperatura do solo (frio → quente)</option><option value="lc">Tipo de vegetação (MODIS 2023)</option><option value="inpe">Floresta e desmatamento (INPE PRODES)</option><option value="risco">Risco de fogo (previsão do INPE)</option><option value="nasa">Imagem de ontem (NASA, com nuvens)</option><option value="none">Só relevo</option></select></label>
+            <select id="base"><option value="sat">Imagem de satélite (2025, sem nuvens)</option><option value="sombra">Relevo sombreado (estilo atlas)</option><option value="relevo">Mapa com relevo</option><option value="temp">Temperatura do solo (frio → quente)</option><option value="lc">Tipo de vegetação (MODIS 2023)</option><option value="inpe">Floresta e desmatamento (INPE PRODES)</option><option value="risco">Risco de fogo (previsão do INPE)</option><option value="nasa">Imagem de ontem (NASA, com nuvens)</option><option value="none">Só relevo</option></select></label>
           <p class="note" id="nasaNote" hidden></p>
           <div id="tempBox" hidden style="margin-top:8px">
             <label class="fl" for="tempWhen">Temperatura do solo medida
@@ -3536,15 +3536,27 @@ body.measuring #labels > * { pointer-events: none; }
     if ($('base').value === 'temp') terrainMat.uniforms.uMap.value = LST.tex;
   }
   $('tempWhen').onchange = e => { if ($('base').value !== 'temp') return; if (LST.cache[e.target.value]) showLst(e.target.value); else if (!LST.busy) loadLst(e.target.value); };
+  // "Relevo sombreado": textura feita no Blender (sombra do relevo Copernicus sobre a cor Sentinel-2), baixada só quando escolhida
+  const somb = { tex: null, busy: false };
+  function loadSomb() {
+    somb.busy = true; const img = new Image();
+    img.onload = () => { somb.tex = mkTex(img); somb.busy = false; if ($('base').value === 'sombra') applyBase('sombra'); };
+    img.onerror = () => { somb.busy = false; if ($('base').value === 'sombra') { $('base').value = 'sat'; applyBase('sat'); } };
+    trackImg(img, 'Carregando o relevo sombreado');
+    img.src = 'relevo_sombreado.webp?v=3';
+  }
   function applyBase(v) {
     const useNasa = v === 'nasa' && nasa.tex, useInpe = v === 'inpe' && inpeVeg.tex;
-    terrainMat.uniforms.uMapOn.value = v === 'none' ? 0 : 1; terrainMat.uniforms.uMap.value = v === 'risco' && RF.J ? rfTex(RF.day) : v === 'lc' ? texLc : useNasa ? nasa.tex : useInpe ? inpeVeg.tex : v === 'relevo' ? reliefTexture() : v === 'temp' ? (LST.tex || reliefTexture()) : texImg;
+    terrainMat.uniforms.uMapOn.value = v === 'none' ? 0 : 1; terrainMat.uniforms.uMap.value = v === 'risco' && RF.J ? rfTex(RF.day) : v === 'lc' ? texLc : useNasa ? nasa.tex : useInpe ? inpeVeg.tex : v === 'relevo' ? reliefTexture() : v === 'sombra' ? (somb.tex || texImg) : v === 'temp' ? (LST.tex || reliefTexture()) : texImg;
     $('tempBox').hidden = v !== 'temp';
     if (v === 'temp') { const wh = $('tempWhen').value; if (LST.cache[wh]) { if (LST.when !== wh || !LST.tex) showLst(wh); } else if (!LST.busy) loadLst(wh); }
-    sharp.base = v === 'sat'; if (!sharp.base) terrainMat.uniforms.uDetOn.value = 0; else if (sharp.tex) terrainMat.uniforms.uDetOn.value = 1;
+    sharp.base = v === 'sat' || v === 'sombra'; if (!sharp.base) terrainMat.uniforms.uDetOn.value = 0; else if (sharp.tex) terrainMat.uniforms.uDetOn.value = 1;
+    if (sharp.kind !== v) { sharp.kind = v; sharp.key = sharp.want = ''; terrainMat.uniforms.uDetOn.value = 0; } // a imagem de perto muda com o fundo
     $('legendLc').hidden = v !== 'lc'; $('legendInpe').hidden = v !== 'inpe'; $('legendRisco').hidden = v !== 'risco' || !RF.J;
     if (v === 'inpe' && !inpeVeg.tex && !inpeVeg.busy) loadInpeVeg();
+    if (v === 'sombra' && !somb.tex && !somb.busy) loadSomb();
     const nt = $('nasaNote');
+    if (v === 'sombra') { nt.hidden = false; nt.innerHTML = 'Relevo sombreado feito no Blender, com relevo exagerado 3 vezes. Relevo: <a href="https://spacedata.copernicus.eu/collections/copernicus-digital-elevation-model" target="_blank" rel="noopener">Copernicus DEM GLO-30</a> (ESA). Cor: <a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless 2025 by EOX</a> (contém dados modificados do Copernicus Sentinel 2025), CC BY-NC-SA 4.0. Fora de Roraima fica a imagem de satélite.'; return; }
     if (v !== 'nasa') { nt.hidden = true; return; }
     nt.hidden = false;
     if (useNasa) nt.innerHTML = 'Foto de <b>' + nasa.day.split('-').reverse().join('/') + '</b> dos satélites VIIRS (NASA), com detalhe de cerca de 250 m. Nuvens e fumaça aparecem como manchas brancas ou cinzentas e podem esconder o chão. Fonte: <a href="https://worldview.earthdata.nasa.gov/" target="_blank" rel="noopener">NASA GIBS/Worldview</a>.';
@@ -4715,6 +4727,27 @@ body.measuring #labels > * { pointer-events: none; }
       window.__sharpInfo.meta = sharpCredit.textContent;
     } catch (err) { if (id === sharp.metaId) sharpCredit.textContent = ESRI_CREDIT; }
   }
+  // "Relevo sombreado" de perto: junta os ladrilhos do relevo (zoom 5 a 12) sobre a textura do estado; fora de Roraima fica a textura
+  function sharpRel(w, s, e, n, px, token, done) {
+    const mpp = (e - w) * KX * 1000 / px, z = Math.max(5, Math.min(12, Math.round(Math.log2(156543 * Math.cos(cLat * Math.PI / 180) / mpp)))), Z = 2 ** z;
+    const tileX = l => (l + 180) / 360 * Z, tileY = a => { const r = a * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * Z; };
+    const lonOf = x => x / Z * 360 - 180, latOf = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / Z))) * 180 / Math.PI;
+    const x0 = Math.floor(tileX(w)), x1 = Math.floor(tileX(e)), y0 = Math.floor(tileY(n)), y1 = Math.floor(tileY(s));
+    const cv = document.createElement('canvas'); cv.width = cv.height = px; const cx = cv.getContext('2d');
+    const fx = l => (l - w) / (e - w) * px, fy = a => (n - a) / (n - s) * px;
+    const bg = (somb.tex || texImg).image;
+    if (bg) cx.drawImage(bg, (w - W) / (E - W) * bg.width, (N - n) / (N - S) * bg.height, (e - w) / (E - W) * bg.width, (n - s) / (N - S) * bg.height, 0, 0, px, px);
+    let left = (x1 - x0 + 1) * (y1 - y0 + 1); busyStart('Carregando o relevo de perto');
+    const imgs = [], end = () => { if (--left) return; busyEnd('Carregando o relevo de perto'); sharp.stop = null; if (token === sharp.token) done(cv); };
+    if (sharp.stop) sharp.stop();
+    sharp.stop = () => { if (left > 0) { left = 0; busyEnd('Carregando o relevo de perto'); } imgs.forEach(i => { i.onload = i.onerror = null; i.src = ''; }); };
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const img = new Image(); imgs.push(img);
+      img.onload = () => { if (token !== sharp.token) return; const X = Math.floor(fx(lonOf(x))), Y = Math.floor(fy(latOf(y))); cx.drawImage(img, X, Y, Math.ceil(fx(lonOf(x + 1))) - X, Math.ceil(fy(latOf(y + 1))) - Y); end(); };
+      img.onerror = end; // fora de Roraima nao ha ladrilho: fica a textura
+      img.src = 'relevo/' + z + '/' + x + '/' + y + '.webp?v=3';
+    }
+  }
   function sharpEsri(w, s, e, n, px, token, done, fail) {
     const mpp = (e - w) * KX * 1000 / px, z = Math.max(12, Math.min(17, Math.round(Math.log2(156543 * Math.cos(cLat * Math.PI / 180) / mpp)))), Z = 2 ** z;
     const tileX = l => (l + 180) / 360 * Z, tileY = a => { const r = a * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * Z; };
@@ -4785,7 +4818,8 @@ body.measuring #labels > * { pointer-events: none; }
       img.src = 'https://tiles.maps.eox.at/wms?service=WMS&request=GetMap&version=1.1.1&layers=s2cloudless-2025&styles=&srs=EPSG:4326&format=image/jpeg&width=' + ep + '&height=' + ep +
         '&bbox=' + [lon - hx, lat - hz, lon + hx, lat + hz].map(v => v.toFixed(5)).join(',');
     };
-    if (useEsri) sharpEsri(lon - hx, lat - hz, lon + hx, lat + hz, px, token, cv => sharpApply(cv, true), sharpEox); else sharpEox();
+    const relv = $('base').value === 'sombra', fb = relv ? () => sharpRel(lon - hx, lat - hz, lon + hx, lat + hz, Math.min(px, 1024), token, cv => sharpApply(cv, false)) : sharpEox;
+    if (useEsri) sharpEsri(lon - hx, lat - hz, lon + hx, lat + hz, px, token, cv => sharpApply(cv, true), fb); else fb();
   }
   // ---------- report on demand: fire in the chosen period for the state, one municipality or around my place
   (() => {
@@ -5183,7 +5217,7 @@ body.measuring #labels > * { pointer-events: none; }
   box.id = 'camPanel'; box.hidden = true; box.setAttribute('aria-label', 'Camadas do mapa');
   box.innerHTML = '<h2>Fundo do mapa</h2><div class="cam-bases" id="camBases"></div><div id="camBaseX" hidden></div><h2>Mostrar</h2><div class="checks" id="camMain"></div><details id="camMore"><summary>Mais opções</summary><div class="checks" id="camRest"></div><div id="camNotes"></div></details>';
   view.appendChild(btn); view.appendChild(box);
-  const old = $('base').closest('section'), NOMES = { sat: 'Satélite', relevo: 'Mapa', temp: 'Temperatura', lc: 'Vegetação', inpe: 'Floresta', risco: 'Risco', nasa: 'Ontem', none: 'Só relevo' };
+  const old = $('base').closest('section'), NOMES = { sat: 'Satélite', sombra: 'Relevo', relevo: 'Mapa', temp: 'Temperatura', lc: 'Vegetação', inpe: 'Floresta', risco: 'Risco', nasa: 'Ontem', none: 'Só relevo' };
   $('camBaseX').appendChild($('base').closest('label'));
   box.insertBefore($('nasaNote'), $('camBaseX')); box.insertBefore($('tempBox'), $('camBaseX'));
   const marca = () => { $('camBases').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.b === $('base').value)); btn.style.backgroundImage = 'url(camadas/' + $('base').value + '.webp?v=2)'; };
